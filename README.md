@@ -4,10 +4,14 @@
 
 # CryptoAnalysisMCP v1.3 🚀
 
-[![Licence](https://img.shields.io/github/license/M-Pineapple/CryptoAnalysisMCP?label=Licence)](LICENSE)
-[![Swift](https://img.shields.io/badge/Swift-6.1-F05138?logo=swift&logoColor=white)](https://swift.org)
-[![Stars](https://img.shields.io/github/stars/M-Pineapple/CryptoAnalysisMCP)](https://github.com/M-Pineapple/CryptoAnalysisMCP/stargazers)
+[![Release](https://img.shields.io/github/v/release/M-Pineapple/CryptoAnalysisMCP)](https://github.com/M-Pineapple/CryptoAnalysisMCP/releases/latest)
 [![M-Pineapple/CryptoAnalysisMCP MCP server](https://glama.ai/mcp/servers/M-Pineapple/CryptoAnalysisMCP/badges/score.svg)](https://glama.ai/mcp/servers/M-Pineapple/CryptoAnalysisMCP)
+[![CI](https://img.shields.io/github/actions/workflow/status/M-Pineapple/CryptoAnalysisMCP/ci.yml?label=CI)](https://github.com/M-Pineapple/CryptoAnalysisMCP/actions/workflows/ci.yml)
+[![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white)](https://developer.apple.com/macos/)
+[![Swift](https://img.shields.io/badge/Swift-6.1-F05138?logo=swift&logoColor=white)](https://swift.org)
+[![Licence](https://img.shields.io/github/license/M-Pineapple/CryptoAnalysisMCP?label=Licence)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/M-Pineapple/CryptoAnalysisMCP)](https://github.com/M-Pineapple/CryptoAnalysisMCP/stargazers)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/M-Pineapple/CryptoAnalysisMCP)
 
 **Ask your MCP client about a coin. Get RSI, support/resistance and trading signals back in one call.**
 

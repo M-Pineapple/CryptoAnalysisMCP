@@ -661,7 +661,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details. Provided "as is", without warranty or support obligation. Report security issues privately via [SECURITY.md](SECURITY.md).
 
 ## Acknowledgments
 

@@ -217,6 +217,10 @@ private enum JSONRPCRequest {
     static let getAvailableNetworks = """
     {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_available_networks","arguments":{}}}
     """
+
+    static let missingSymbolPriceCall = """
+    {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_crypto_price","arguments":{}}}
+    """
 }
 
 // MARK: - Helpers
@@ -377,6 +381,32 @@ struct StdioIntegrationTests {
                 legacy[name] == sdk[name],
                 "inputSchema drift for tool \(name)\n  legacy: \(String(data: legacy[name]!, encoding: .utf8) ?? "")\n  sdk:    \(String(data: sdk[name]!, encoding: .utf8) ?? "")"
             )
+        }
+    }
+
+    // MARK: - Test 5: rejected tool call returns isError: true
+
+    @Test("SDK and legacy transports return isError: true when a tool handler reports an error")
+    func rejectedToolCallReturnsIsErrorTrue() async throws {
+        for args in [[], ["--use-legacy"]] {
+            let responses = try await runMCP(
+                args: args,
+                requests: [
+                    JSONRPCRequest.initialize,
+                    JSONRPCRequest.missingSymbolPriceCall
+                ]
+            )
+            try #require(responses.count >= 2, "Expected >=2 responses for args \(args), got \(responses.count)")
+
+            let callResp = try #require(response(id: 4, in: responses), "No tools/call response for args \(args)")
+            let result = try #require(callResp["result"] as? [String: Any], "tools/call missing result")
+            #expect(result["isError"] as? Bool == true, "Expected isError == true for args \(args), got \(result)")
+
+            let content = try #require(result["content"] as? [[String: Any]])
+            let text = try #require(content.first?["text"] as? String)
+            let textData = try #require(text.data(using: .utf8))
+            let payload = try #require(try JSONSerialization.jsonObject(with: textData) as? [String: Any])
+            #expect(payload["error"] as? String == "Symbol is required")
         }
     }
 }

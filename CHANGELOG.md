@@ -10,9 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Zero-key Kraken public exchange provider (`KrakenDataProvider`) appended to `FallbackDataProvider` (`CoinPaprika -> DexPaprika -> Kraken`) for full OHLCV candles (`4h`, `daily`, `weekly`, `monthly`) and ticker fallback when CoinPaprika returns HTTP 402 or 429 (#24).
 - Provider attribution metadata (`data_provider`, `price_provider`, `data_providers`) in price and technical analysis tool responses so callers can see which provider answered.
-- Injectable `URLSession` and explicit `apiKey` initializer on `CryptoDataProvider`, plus mock-transport unit tests (`ExchangeFallbackTests`) covering pair normalisation, monthly aggregation, HTTP 402/429 handling, fallback ordering, and handler metadata.
+- Injectable `URLSession` and explicit `apiKey` initializer on `CryptoDataProvider`, injectable `URLSession` on `DexPaprikaDataProvider`, and regression test suites (`ExchangeFallbackTests`, `SafetyAndProtocolTests`, plus stdio `isError` coverage in `StdioIntegrationTests`).
 
 ### Fixed
+- Guarded `JSONSerialization` against `NaN`, `Infinity`, and boxed `nil` optionals in `MCPSDKBridge` and `SimpleMCP` so non-finite floats can never trigger an uncatchable macOS `NSInvalidArgumentException`, and added zero/empty division guards in `TechnicalAnalyzer` (Bollinger Bands), `CryptoDataProvider` (`-100%` 24h change), `DexPaprikaTools` (`get_pool_ohlcv`, `compare_dex_prices`), and `DexPaprikaAdvanced` (#26).
+- Fixed `TechnicalAnalyzer.calculateRSI` to return `50.0` (`.hold`) on completely flat windows and `100.0` (`.sell`) on pure-gain windows instead of reporting `99.01` (#27).
+- Updated `MCPSDKBridge` (and `SimpleMCP`) to set `isError: true` when a tool handler returns an `"error"` payload (#28).
 - Updated CoinPaprika HTTP 402 error messaging to accurately note the free plan's roughly 1-day `/ohlcv/historical` window and reference `/v1/tickers/{id}/historical?interval=1d` for 1-year close and volume data without highs and lows. Thanks to [@donbagger](https://github.com/donbagger) for confirming the upstream plan behaviour on #24.
 - Added explicit HTTP 429 (`rateLimitExceeded`) handling across `CryptoDataProvider` price, historical OHLCV, and search requests, and stopped double-wrapping `CryptoAnalysisError` in `getCurrentPrice` and `searchCrypto`.
 

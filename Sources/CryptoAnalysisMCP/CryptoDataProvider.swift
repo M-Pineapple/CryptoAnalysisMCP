@@ -166,11 +166,18 @@ actor CryptoDataProvider: DataProvider {
 
             let tickerResponse = try decoder.decode(CoinPaprikaTickerResponse.self, from: data)
 
+            let pctChange24h = tickerResponse.quotes.USD.percentChange24h
+            let changeDivisor = 1.0 + (pctChange24h / 100.0)
+            let rawChange24h = (changeDivisor > 0 && changeDivisor.isFinite)
+                ? tickerResponse.quotes.USD.price - (tickerResponse.quotes.USD.price / changeDivisor)
+                : 0.0
+            let change24h = rawChange24h.isFinite ? rawChange24h : 0.0
+
             let priceData = PriceData(
                 symbol: upperSymbol,
                 price: tickerResponse.quotes.USD.price,
-                change24h: tickerResponse.quotes.USD.price - (tickerResponse.quotes.USD.price / (1 + tickerResponse.quotes.USD.percentChange24h / 100)),
-                changePercent24h: tickerResponse.quotes.USD.percentChange24h,
+                change24h: change24h,
+                changePercent24h: pctChange24h,
                 volume24h: tickerResponse.quotes.USD.volume24h,
                 marketCap: tickerResponse.quotes.USD.marketCap,
                 timestamp: Date(),

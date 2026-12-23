@@ -389,18 +389,22 @@ class MCPServer {
         
         let result = await tool.handler(arguments)
         
-        // Convert result to proper MCP format
-        let jsonData = try? JSONSerialization.data(withJSONObject: result, options: .prettyPrinted)
-        let jsonString = jsonData.flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        // Sanitise non-finite numbers and boxed nil optionals before serialising
+        // so JSONSerialization cannot raise an NSInvalidArgumentException on macOS.
+        let encoded = MCPSDKBridge.encodeToolResult(result, options: .prettyPrinted)
         
         let mcpContent = [
             [
                 "type": "text",
-                "text": jsonString
+                "text": encoded.text
             ]
         ]
         
-        await sendResponse(id: id, result: ["content": mcpContent])
+        var responsePayload: [String: Any] = ["content": mcpContent]
+        if encoded.isError {
+            responsePayload["isError"] = true
+        }
+        await sendResponse(id: id, result: responsePayload)
     }
     
     private func sendResponse(id: Int?, result: [String: Any]) async {

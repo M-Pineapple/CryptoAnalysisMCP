@@ -377,6 +377,7 @@ CryptoAnalysisMCP/
 │   └── CryptoAnalysisMCPTests/
 │       ├── AuthPathTests.swift             # CoinPaprika free/paid host & auth header tests
 │       ├── ExchangeFallbackTests.swift     # Kraken fallback, 402/429, & provider metadata tests
+│       ├── SafetyAndProtocolTests.swift    # NaN/Infinity JSON guard, RSI edge cases, & isError tests
 │       ├── GoldenVectorTests.swift         # Indicator math & timestamp alignment tests
 │       ├── DependencyFloorTests.swift      # Minimum safe dependency floor guard
 │       ├── StdioIntegrationTests.swift     # End-to-end stdio & schema-parity tests

@@ -96,24 +96,104 @@ final class MCPSDKBridge {
             }
             let arguments = Self.bridgeArgsToAnyDict(params.arguments)
             let result = await entry.handler(arguments)
-            if let json = try? JSONSerialization.data(withJSONObject: result, options: []),
-               let text = String(data: json, encoding: .utf8) {
-                return .init(
-                    content: [.text(text: text, annotations: nil, _meta: nil)],
-                    isError: false
-                )
-            } else {
-                let fallback = "{\"error\": \"failed to encode tool result\"}"
-                return .init(
-                    content: [.text(text: fallback, annotations: nil, _meta: nil)],
-                    isError: true
-                )
-            }
+            let encoded = Self.encodeToolResult(result)
+            return .init(
+                content: [.text(text: encoded.text, annotations: nil, _meta: nil)],
+                isError: encoded.isError
+            )
         }
 
         let transport = StdioTransport()
         try await server.start(transport: transport)
         await server.waitUntilCompleted()
+    }
+
+    // MARK: - Tool Result Sanitisation & Error Detection
+
+    /// Sanitises a tool result dictionary so non-finite floats (`NaN`, `Infinity`)
+    /// and boxed `nil` optionals become `NSNull()` before `JSONSerialization`,
+    /// preventing uncatchable Objective-C `NSInvalidArgumentException` crashes on macOS.
+    /// Also detects handler error payloads (`"error"` key present and non-null) so
+    /// MCP clients receive `isError: true`.
+    static func encodeToolResult(
+        _ result: [String: Any],
+        options: JSONSerialization.WritingOptions = []
+    ) -> (text: String, isError: Bool) {
+        let sanitized = sanitizeJSONDictionary(result)
+        guard JSONSerialization.isValidJSONObject(sanitized),
+              let data = try? JSONSerialization.data(withJSONObject: sanitized, options: options),
+              let text = String(data: data, encoding: .utf8)
+        else {
+            return ("{\"error\": \"failed to encode tool result\"}", true)
+        }
+        return (text, isErrorPayload(result))
+    }
+
+    /// Returns true when the tool handler dictionary carries a non-null `"error"` payload.
+    static func isErrorPayload(_ result: [String: Any]) -> Bool {
+        guard let raw = result["error"] else { return false }
+        let unwrapped: Any
+        if let opt = raw as? any OptionalBox {
+            guard let inner = opt.boxedValue else { return false }
+            unwrapped = inner
+        } else {
+            unwrapped = raw
+        }
+        return !(unwrapped is NSNull)
+    }
+
+    static func sanitizeJSONDictionary(_ dict: [String: Any]) -> [String: Any] {
+        var out: [String: Any] = [:]
+        out.reserveCapacity(dict.count)
+        for (key, value) in dict {
+            out[key] = sanitizeJSONValue(value)
+        }
+        return out
+    }
+
+    static func sanitizeJSONValue(_ value: Any) -> Any {
+        if let opt = value as? any OptionalBox {
+            guard let unwrapped = opt.boxedValue else { return NSNull() }
+            return sanitizeJSONValue(unwrapped)
+        }
+
+        if value is NSNull {
+            return NSNull()
+        }
+        if type(of: value) == Bool.self, let b = value as? Bool {
+            return b
+        }
+        if type(of: value) == Double.self, let d = value as? Double {
+            return d.isFinite ? d : NSNull()
+        }
+        if type(of: value) == Float.self, let f = value as? Float {
+            return f.isFinite ? f : NSNull()
+        }
+        if let dec = value as? Decimal {
+            let d = NSDecimalNumber(decimal: dec).doubleValue
+            return d.isFinite ? d : NSNull()
+        }
+        if type(of: value) == Int.self
+            || type(of: value) == Int64.self
+            || type(of: value) == Int32.self
+            || type(of: value) == UInt.self
+            || type(of: value) == UInt64.self
+        {
+            return value
+        }
+        if let s = value as? String {
+            return s
+        }
+        if let n = value as? NSNumber {
+            return n.doubleValue.isFinite ? n : NSNull()
+        }
+        if let dict = value as? [String: Any] {
+            return sanitizeJSONDictionary(dict)
+        }
+        if let array = value as? [Any] {
+            return array.map { sanitizeJSONValue($0) }
+        }
+        return String(describing: value)
     }
 
     // MARK: - Private Methods (Value <-> Any bridging)
@@ -207,3 +287,16 @@ extension MCPServer: ToolRegistrar {
 }
 
 extension MCPSDKBridge: ToolRegistrar {}
+
+private protocol OptionalBox {
+    var boxedValue: Any? { get }
+}
+
+extension Optional: OptionalBox {
+    var boxedValue: Any? {
+        switch self {
+        case .some(let value): return value
+        case .none: return nil
+        }
+    }
+}

@@ -410,26 +410,36 @@ extension CryptoAnalysisHandler {
                 }
             }
             
+            let bestPriceJSON: Any = comparison.bestPrice.map { best -> [String: Any] in
+                [
+                    "dex": best.poolName.components(separatedBy: " on ").last ?? "unknown",
+                    "price": best.priceUsd,
+                    "pool": best.poolName,
+                    "liquidity": best.liquidityUsd
+                ]
+            } ?? NSNull()
+            let worstPriceJSON: Any = comparison.worstPrice.map { worst -> [String: Any] in
+                [
+                    "dex": worst.poolName.components(separatedBy: " on ").last ?? "unknown",
+                    "price": worst.priceUsd,
+                    "pool": worst.poolName,
+                    "liquidity": worst.liquidityUsd
+                ]
+            } ?? NSNull()
+            let priceSpreadPercent = comparison.averagePrice > 0
+                ? (comparison.priceSpread / comparison.averagePrice) * 100.0
+                : 0.0
+
             return [
                 "symbol": symbol.uppercased(),
                 "network": network,
                 "token_address": tokenResult.address,
                 "dex_prices": dexPricesFormatted,
-                "best_price": comparison.bestPrice != nil ? [
-                    "dex": comparison.bestPrice!.poolName.components(separatedBy: " on ").last ?? "unknown",
-                    "price": comparison.bestPrice!.priceUsd,
-                    "pool": comparison.bestPrice!.poolName,
-                    "liquidity": comparison.bestPrice!.liquidityUsd
-                ] : nil,
-                "worst_price": comparison.worstPrice != nil ? [
-                    "dex": comparison.worstPrice!.poolName.components(separatedBy: " on ").last ?? "unknown",
-                    "price": comparison.worstPrice!.priceUsd,
-                    "pool": comparison.worstPrice!.poolName,
-                    "liquidity": comparison.worstPrice!.liquidityUsd
-                ] : nil,
+                "best_price": bestPriceJSON,
+                "worst_price": worstPriceJSON,
                 "average_price": comparison.averagePrice,
                 "price_spread": comparison.priceSpread,
-                "price_spread_percent": comparison.priceSpread / comparison.averagePrice * 100,
+                "price_spread_percent": priceSpreadPercent,
                 "timestamp": ISO8601DateFormatter().string(from: Date())
             ]
             
@@ -597,12 +607,13 @@ extension CryptoAnalysisHandler {
                 limit: 1000
             )
             
-            // Calculate some basic statistics
+            // Calculate statistics with zero/empty guards to prevent NaN/Infinity
             let prices = ohlcvData.map { $0.close }
-            let highestPrice = prices.max() ?? 0
-            let lowestPrice = prices.min() ?? 0
-            let avgPrice = prices.reduce(0, +) / Double(prices.count)
-            let totalVolume = ohlcvData.reduce(0) { $0 + $1.volume }
+            let highestPrice = prices.max() ?? 0.0
+            let lowestPrice = prices.min() ?? 0.0
+            let avgPrice = prices.isEmpty ? 0.0 : prices.reduce(0.0, +) / Double(prices.count)
+            let totalVolume = ohlcvData.reduce(0.0) { $0 + $1.volume }
+            let volatility = avgPrice > 0 ? ((highestPrice - lowestPrice) / avgPrice) * 100.0 : 0.0
             
             return [
                 "pool_address": poolAddress,
@@ -617,7 +628,7 @@ extension CryptoAnalysisHandler {
                     "average_price": avgPrice,
                     "total_volume": totalVolume,
                     "price_range": highestPrice - lowestPrice,
-                    "volatility": (highestPrice - lowestPrice) / avgPrice * 100
+                    "volatility": volatility
                 ],
                 "ohlcv": ohlcvData.map { candle in
                     [

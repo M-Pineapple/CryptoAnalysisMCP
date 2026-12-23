@@ -240,7 +240,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
 // MARK: - Crypto Analysis Handler
 
 actor CryptoAnalysisHandler {
-    private let dexProvider = DexPaprikaDataProvider()
+    private let dexProvider: DexPaprikaDataProvider
     private let fallbackProvider: FallbackDataProvider
     private let technicalAnalyzer = TechnicalAnalyzer()
     private let patternRecognizer = ChartPatternRecognizer()
@@ -252,15 +252,21 @@ actor CryptoAnalysisHandler {
     private let cacheTimeout: TimeInterval = 120 // 2 minutes
 
     init() {
+        let dex = DexPaprikaDataProvider()
+        self.dexProvider = dex
         self.fallbackProvider = FallbackDataProvider([
             CryptoDataProvider(),
-            dexProvider,
+            dex,
             KrakenDataProvider()
         ])
     }
 
-    /// Testable initializer allowing injected mock providers.
-    init(providers: [any DataProvider]) {
+    /// Testable initializer allowing injected mock providers and DEX provider.
+    init(
+        providers: [any DataProvider],
+        dexProvider: DexPaprikaDataProvider = DexPaprikaDataProvider()
+    ) {
+        self.dexProvider = dexProvider
         self.fallbackProvider = FallbackDataProvider(providers)
     }
 

@@ -72,6 +72,9 @@ actor FallbackDataProvider: DataProvider {
                     timeframe: timeframe,
                     periods: periods
                 )
+                guard !candles.isEmpty else {
+                    throw CryptoAnalysisError.insufficientData("\(name) returned no OHLCV candles for \(symbol)")
+                }
                 logger.info("historical \(symbol) (\(timeframe.rawValue)) resolved via \(name) (\(candles.count) candles)")
                 return (candles: candles, provider: name)
             } catch {

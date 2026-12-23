@@ -204,7 +204,8 @@ actor CryptoDataProvider: DataProvider {
     /// Get historical OHLCV data
     func getHistoricalData(symbol: String, timeframe: Timeframe, periods: Int = 100) async throws -> [CandleData] {
         let upperSymbol = symbol.uppercased()
-        let cacheKey = "\(upperSymbol)_\(timeframe.rawValue)_\(periods)"
+        let requestedPeriods = max(1, periods)
+        let cacheKey = "\(upperSymbol)_\(timeframe.rawValue)_\(requestedPeriods)"
         
         // Check cache first
         if let cached = historicalCache[cacheKey],
@@ -222,17 +223,20 @@ actor CryptoDataProvider: DataProvider {
         
         switch timeframe {
         case .fourHour:
-            startDate = endDate.addingTimeInterval(-Double(periods) * 4 * 60 * 60)
+            startDate = endDate.addingTimeInterval(-Double(requestedPeriods) * 4 * 60 * 60)
         case .daily:
-            startDate = endDate.addingTimeInterval(-Double(periods) * 24 * 60 * 60)
+            startDate = endDate.addingTimeInterval(-Double(requestedPeriods) * 24 * 60 * 60)
         case .weekly:
-            startDate = endDate.addingTimeInterval(-Double(periods) * 7 * 24 * 60 * 60)
+            startDate = endDate.addingTimeInterval(-Double(requestedPeriods) * 7 * 24 * 60 * 60)
         case .monthly:
-            startDate = endDate.addingTimeInterval(-Double(periods) * 30 * 24 * 60 * 60)
+            startDate = endDate.addingTimeInterval(-Double(requestedPeriods) * 30 * 24 * 60 * 60)
         }
         
-        // Format dates
+        // Format dates in UTC Gregorian POSIX so non-UTC / non-Gregorian hosts stay consistent
         let dateFormatter = DateFormatter()
+        dateFormatter.locale = Locale(identifier: "en_US_POSIX")
+        dateFormatter.calendar = Calendar(identifier: .gregorian)
+        dateFormatter.timeZone = TimeZone(secondsFromGMT: 0)
         dateFormatter.dateFormat = "yyyy-MM-dd"
         
         let startDateString = dateFormatter.string(from: startDate)
@@ -294,6 +298,10 @@ actor CryptoDataProvider: DataProvider {
                     volume: ohlcv.volume
                 )
             }.sorted { $0.timestamp < $1.timestamp }
+            
+            guard !candles.isEmpty else {
+                throw CryptoAnalysisError.insufficientData("CoinPaprika returned no OHLCV candles for \(upperSymbol)")
+            }
             
             // Cache the result
             historicalCache[cacheKey] = (candles, Date())

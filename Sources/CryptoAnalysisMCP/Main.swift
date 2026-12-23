@@ -112,7 +112,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
                     ),
                     "timeframe": createProperty(
                         type: "string",
-                        description: "Timeframe: 4h, daily, weekly (default: daily)"
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
                     ),
                     "indicators": createProperty(
                         type: "array",
@@ -138,7 +138,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
                     ),
                     "timeframe": createProperty(
                         type: "string",
-                        description: "Timeframe: 4h, daily, weekly (default: daily)"
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
                     )
                 ],
                 required: ["symbol"]
@@ -180,7 +180,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
                     ),
                     "timeframe": createProperty(
                         type: "string",
-                        description: "Timeframe: 4h, daily, weekly (default: daily)"
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
                     )
                 ],
                 required: ["symbol"]
@@ -201,7 +201,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
                     ),
                     "timeframe": createProperty(
                         type: "string",
-                        description: "Timeframe: 4h, daily, weekly (default: daily)"
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
                     )
                 ],
                 required: ["symbol"]
@@ -222,7 +222,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
                     ),
                     "timeframe": createProperty(
                         type: "string",
-                        description: "Timeframe: 4h, daily, weekly (default: daily)"
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
                     ),
                     "risk_level": createProperty(
                         type: "string",
@@ -240,9 +240,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
 // MARK: - Crypto Analysis Handler
 
 actor CryptoAnalysisHandler {
-    private let coinPaprikaProvider = CryptoDataProvider()
     private let dexProvider = DexPaprikaDataProvider()
-    private let krakenProvider = KrakenDataProvider()
     private let fallbackProvider: FallbackDataProvider
     private let technicalAnalyzer = TechnicalAnalyzer()
     private let patternRecognizer = ChartPatternRecognizer()
@@ -254,7 +252,11 @@ actor CryptoAnalysisHandler {
     private let cacheTimeout: TimeInterval = 120 // 2 minutes
 
     init() {
-        self.fallbackProvider = FallbackDataProvider([coinPaprikaProvider, dexProvider, krakenProvider])
+        self.fallbackProvider = FallbackDataProvider([
+            CryptoDataProvider(),
+            dexProvider,
+            KrakenDataProvider()
+        ])
     }
 
     /// Testable initializer allowing injected mock providers.

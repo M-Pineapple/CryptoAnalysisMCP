@@ -76,7 +76,30 @@ actor KrakenDataProvider: DataProvider {
 
         if let cached = priceCache[pair],
            Date().timeIntervalSince(cached.timestamp) < cacheTimeout {
-            return cached.data
+            if cached.data.symbol == upperSymbol {
+                return cached.data
+            }
+            let base = cached.data
+            return PriceData(
+                symbol: upperSymbol,
+                price: base.price,
+                change24h: base.change24h,
+                changePercent24h: base.changePercent24h,
+                volume24h: base.volume24h,
+                marketCap: base.marketCap,
+                timestamp: base.timestamp,
+                rank: base.rank,
+                percentChange15m: base.percentChange15m,
+                percentChange30m: base.percentChange30m,
+                percentChange1h: base.percentChange1h,
+                percentChange6h: base.percentChange6h,
+                percentChange12h: base.percentChange12h,
+                percentChange7d: base.percentChange7d,
+                percentChange30d: base.percentChange30d,
+                percentChange1y: base.percentChange1y,
+                athPrice: base.athPrice,
+                athDate: base.athDate
+            )
         }
 
         var components = URLComponents(string: "\(baseURL)/Ticker")
@@ -113,9 +136,16 @@ actor KrakenDataProvider: DataProvider {
             throw CryptoAnalysisError.dataParsingError("Kraken ticker payload missing valid price for \(pair)")
         }
 
+        // Kraken's `o` field is today's 00:00 UTC opening price (no rolling 24h open is exposed).
         let open = Double(entry.o).flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? price
+        // Kraken's `v` is [today, last24h] in base-asset lots; convert to USD via 24h VWAP `p[1]`
+        // (falling back to `p[0]` or spot `price`) so `volume24h` matches CoinPaprika/DexPaprika USD units.
         let volumeString = entry.v.count > 1 ? entry.v[1] : (entry.v.first ?? "0")
-        let volume24h = Double(volumeString).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0
+        let baseVolume24h = Double(volumeString).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0
+        let vwapString = entry.p.flatMap { $0.count > 1 ? $0[1] : $0.first }
+        let vwap24h = vwapString.flatMap(Double.init).flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? price
+        let rawVolumeUSD = baseVolume24h * vwap24h
+        let volume24h = (rawVolumeUSD.isFinite && rawVolumeUSD >= 0) ? rawVolumeUSD : 0
         let change24h = price - open
         let changePercent24h = open > 0 ? ((price - open) / open) * 100.0 : 0.0
 
@@ -260,9 +290,11 @@ actor KrakenDataProvider: DataProvider {
         }
     }
 
-    /// Aggregates sorted daily or weekly OHLCV candles into UTC calendar-month bars.
+    /// Aggregates daily or weekly OHLCV candles into UTC calendar-month bars.
     static func aggregateMonthly(_ candles: [CandleData]) -> [CandleData] {
         guard !candles.isEmpty else { return [] }
+
+        let sorted = candles.sorted { $0.timestamp < $1.timestamp }
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
@@ -278,7 +310,7 @@ actor KrakenDataProvider: DataProvider {
         }
 
         var buckets: [MonthKey: [CandleData]] = [:]
-        for candle in candles {
+        for candle in sorted {
             let comps = calendar.dateComponents([.year, .month], from: candle.timestamp)
             guard let year = comps.year, let month = comps.month else { continue }
             buckets[MonthKey(year: year, month: month), default: []].append(candle)
@@ -310,7 +342,10 @@ actor KrakenDataProvider: DataProvider {
         if lower.contains("unknown asset pair") || lower.contains("invalid asset pair") {
             throw CryptoAnalysisError.invalidSymbol("\(symbol) (not listed on Kraken USD pairs)")
         }
-        if lower.contains("rate limit") {
+        if lower.contains("rate limit")
+            || lower.contains("too many requests")
+            || lower.contains("temporary lockout")
+        {
             throw CryptoAnalysisError.rateLimitExceeded
         }
         throw CryptoAnalysisError.networkError("Kraken API error: \(joined)")
@@ -327,6 +362,7 @@ private struct KrakenTickerEnvelope: Decodable {
 private struct KrakenTickerEntry: Decodable {
     let c: [String]
     let v: [String]
+    let p: [String]?
     let o: String
 }
 
@@ -384,7 +420,7 @@ private struct KrakenOHLCEnvelope: Decodable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.error = try container.decodeIfPresent([String].self, forKey: .error) ?? []
+        self.error = try container.decode([String].self, forKey: .error)
 
         if container.contains(.result),
            let resultContainer = try? container.nestedContainer(keyedBy: KrakenDynamicKey.self, forKey: .result) {

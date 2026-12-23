@@ -400,7 +400,7 @@ Contributions are welcome. Please open an issue or submit a pull request:
 
 This project is licensed under the MIT Licence. See the [LICENSE](LICENSE) file for details. Provided "as is", without warranty or support obligation. Report security issues privately via [SECURITY.md](SECURITY.md).
 
-## Acknowledgments
+## Acknowledgements
 
 - Built with Swift and the [Model Context Protocol](https://modelcontextprotocol.io/) (`mcp-swift-sdk`)
 - Market data via CoinPaprika, DexPaprika, and Kraken public REST APIs

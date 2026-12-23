@@ -158,6 +158,19 @@ private enum ExchangeFixtures {
     }
     """.utf8)
 
+    static let krakenTickerWithoutVWAPJSON: Data = Data("""
+    {
+      "error": [],
+      "result": {
+        "XXBTZUSD": {
+          "c": ["65000.0", "0.25"],
+          "v": ["1200.0", "10.0"],
+          "o": "62500.0"
+        }
+      }
+    }
+    """.utf8)
+
     static let coinPaprikaOHLCVJSON: Data = Data("""
     [
       {
@@ -272,12 +285,13 @@ struct ExchangeFallbackTests {
             calendar.date(from: DateComponents(year: year, month: month, day: day))!
         }
 
+        // Deliberately unsorted input to verify aggregateMonthly sorts before bucketing.
         let input: [CandleData] = [
-            CandleData(timestamp: utcDate(2025, 1, 2), open: 100, high: 115, low: 95, close: 110, volume: 500),
-            CandleData(timestamp: utcDate(2025, 1, 15), open: 110, high: 130, low: 105, close: 120, volume: 700),
+            CandleData(timestamp: utcDate(2025, 2, 20), open: 135, high: 145, low: 128, close: 142, volume: 600),
             CandleData(timestamp: utcDate(2025, 1, 31), open: 120, high: 125, low: 90, close: 118, volume: 300),
+            CandleData(timestamp: utcDate(2025, 1, 2), open: 100, high: 115, low: 95, close: 110, volume: 500),
             CandleData(timestamp: utcDate(2025, 2, 1), open: 118, high: 140, low: 112, close: 135, volume: 900),
-            CandleData(timestamp: utcDate(2025, 2, 20), open: 135, high: 145, low: 128, close: 142, volume: 600)
+            CandleData(timestamp: utcDate(2025, 1, 15), open: 110, high: 130, low: 105, close: 120, volume: 700)
         ]
 
         let monthly = KrakenDataProvider.aggregateMonthly(input)
@@ -330,7 +344,7 @@ struct ExchangeFallbackTests {
         #expect(absolute.contains("interval=1440"))
     }
 
-    @Test("Kraken Ticker parses close price, 24h change, and 24h volume")
+    @Test("Kraken Ticker parses close price, 24h change, USD volume via VWAP, and preserves caller symbol on alias cache hits")
     func krakenTickerParsesPriceAnd24hChange() async throws {
         defer { ExchangeMockURLProtocol.reset() }
         ExchangeMockURLProtocol.configure { _ in
@@ -338,18 +352,33 @@ struct ExchangeFallbackTests {
         }
 
         let kraken = KrakenDataProvider(session: ExchangeMockURLProtocol.makeSession())
-        let price = try await kraken.getCurrentPrice(symbol: "BTC")
+        let aliasPrice = try await kraken.getCurrentPrice(symbol: "BTC/USD")
+        #expect(aliasPrice.symbol == "BTC/USD")
+        #expect(aliasPrice.price == 65000.0)
+        #expect(aliasPrice.change24h == 2500.0)
+        #expect(abs(aliasPrice.changePercent24h - 4.0) < 1e-9)
+        // Base 24h lot volume (3456.78) * 24h VWAP (64200.0) = USD volume
+        #expect(abs(aliasPrice.volume24h - (3456.78 * 64200.0)) < 1e-6)
+        #expect(aliasPrice.marketCap == nil)
+        #expect(aliasPrice.rank == nil)
 
-        #expect(price.symbol == "BTC")
-        #expect(price.price == 65000.0)
-        #expect(price.change24h == 2500.0)
-        #expect(abs(price.changePercent24h - 4.0) < 1e-9)
-        #expect(price.volume24h == 3456.78)
-        #expect(price.marketCap == nil)
-        #expect(price.rank == nil)
+        // Second lookup via alias hits the pair cache without a second HTTP call,
+        // while preserving the caller's symbol string.
+        let canonicalPrice = try await kraken.getCurrentPrice(symbol: "BTC")
+        #expect(canonicalPrice.symbol == "BTC")
+        #expect(canonicalPrice.price == 65000.0)
+        #expect(ExchangeMockURLProtocol.capturedRequests().count == 1)
+
+        // When Kraken omits `p` (VWAP), fall back to spot price for USD volume conversion.
+        ExchangeMockURLProtocol.configure { _ in
+            (200, ExchangeFixtures.krakenTickerWithoutVWAPJSON)
+        }
+        let krakenNoVWAP = KrakenDataProvider(session: ExchangeMockURLProtocol.makeSession())
+        let fallbackVolPrice = try await krakenNoVWAP.getCurrentPrice(symbol: "BTC")
+        #expect(abs(fallbackVolPrice.volume24h - (10.0 * 65000.0)) < 1e-6)
     }
 
-    @Test("Kraken maps API unknown-pair, rate-limit, and HTTP 429 errors")
+    @Test("Kraken maps API unknown-pair, throttle strings, malformed payloads, and HTTP 429 errors")
     func krakenMapsApiAndHttpErrors() async throws {
         defer { ExchangeMockURLProtocol.reset() }
 
@@ -365,16 +394,22 @@ struct ExchangeFallbackTests {
             #expect(msg.contains("OBSCURECOIN"))
         }
 
-        // Kraken error string rate limit -> rateLimitExceeded
-        ExchangeMockURLProtocol.configure { _ in
-            (200, Data(#"{"error":["EAPI:Rate limit exceeded"]}"#.utf8))
-        }
-        let krakenRateBody = KrakenDataProvider(session: ExchangeMockURLProtocol.makeSession())
-        do {
-            _ = try await krakenRateBody.getCurrentPrice(symbol: "ETH")
-            Issue.record("Expected rateLimitExceeded error")
-        } catch CryptoAnalysisError.rateLimitExceeded {
-            // expected
+        // Kraken error string rate limits / public throttling -> rateLimitExceeded
+        for errorString in [
+            "EAPI:Rate limit exceeded",
+            "EGeneral:Too many requests",
+            "EGeneral:Temporary lockout"
+        ] {
+            ExchangeMockURLProtocol.configure { _ in
+                (200, Data(#"{"error":["\#(errorString)"]}"#.utf8))
+            }
+            let krakenThrottle = KrakenDataProvider(session: ExchangeMockURLProtocol.makeSession())
+            do {
+                _ = try await krakenThrottle.getCurrentPrice(symbol: "ETH")
+                Issue.record("Expected rateLimitExceeded for \(errorString)")
+            } catch CryptoAnalysisError.rateLimitExceeded {
+                // expected
+            }
         }
 
         // HTTP 429 -> rateLimitExceeded
@@ -386,6 +421,18 @@ struct ExchangeFallbackTests {
             _ = try await kraken429.getHistoricalData(symbol: "ETH", timeframe: .fourHour, periods: 10)
             Issue.record("Expected rateLimitExceeded error")
         } catch CryptoAnalysisError.rateLimitExceeded {
+            // expected
+        }
+
+        // Malformed object missing `error` key -> dataParsingError
+        ExchangeMockURLProtocol.configure { _ in
+            (200, Data("{}".utf8))
+        }
+        let krakenMalformed = KrakenDataProvider(session: ExchangeMockURLProtocol.makeSession())
+        do {
+            _ = try await krakenMalformed.getHistoricalData(symbol: "BTC", timeframe: .daily, periods: 10)
+            Issue.record("Expected dataParsingError on malformed OHLC payload")
+        } catch CryptoAnalysisError.dataParsingError {
             // expected
         }
     }
@@ -458,6 +505,58 @@ struct ExchangeFallbackTests {
         } catch CryptoAnalysisError.rateLimitExceeded {
             // expected
         }
+    }
+
+    @Test("CoinPaprika trims whitespace-only API key to free host without Authorization header")
+    func coinPaprikaTrimsBlankAPIKeyToFreeHost() async throws {
+        defer { ExchangeMockURLProtocol.reset() }
+        ExchangeMockURLProtocol.configure { _ in
+            (200, ExchangeFixtures.coinPaprikaOHLCVJSON)
+        }
+
+        let coinPaprika = CryptoDataProvider(
+            session: ExchangeMockURLProtocol.makeSession(),
+            apiKey: "   \n  "
+        )
+        let candles = try await coinPaprika.getHistoricalData(symbol: "BTC", timeframe: .daily, periods: 2)
+        #expect(candles.count == 2)
+
+        let req = try #require(ExchangeMockURLProtocol.capturedRequests().first)
+        #expect(req.url?.host == "api.coinpaprika.com")
+        #expect(req.value(forHTTPHeaderField: "Authorization") == nil)
+    }
+
+    @Test("FallbackDataProvider falls through CoinPaprika HTTP 200 empty candles to Kraken")
+    func fallbackUsesKrakenOnCoinPaprikaEmptyCandles() async throws {
+        defer { ExchangeMockURLProtocol.reset() }
+        ExchangeMockURLProtocol.configure { request in
+            let host = request.url?.host ?? ""
+            if host == "api.coinpaprika.com" {
+                return (200, Data("[]".utf8))
+            }
+            if host == "api.kraken.com" {
+                return (200, ExchangeFixtures.krakenOHLCJSON)
+            }
+            return (500, Data())
+        }
+
+        let session = ExchangeMockURLProtocol.makeSession()
+        let fallback = FallbackDataProvider([
+            CryptoDataProvider(session: session, apiKey: nil),
+            DexPaprikaDataProvider(),
+            KrakenDataProvider(session: session)
+        ])
+
+        let result = try await fallback.getHistoricalDataWithProvider(
+            symbol: "BTC",
+            timeframe: .daily,
+            periods: 3
+        )
+
+        #expect(result.provider == "Kraken")
+        #expect(result.candles.count == 3)
+        let hosts = ExchangeMockURLProtocol.capturedRequests().compactMap { $0.url?.host }
+        #expect(hosts == ["api.coinpaprika.com", "api.kraken.com"])
     }
 
     // MARK: - FallbackDataProvider Integration (402 / 429 / Ordering)

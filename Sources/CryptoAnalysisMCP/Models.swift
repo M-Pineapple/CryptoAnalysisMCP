@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Core Data Models
 
 /// Represents OHLCV (Open, High, Low, Close, Volume) candle data
-struct CandleData {
+struct CandleData: Sendable {
     let timestamp: Date
     let open: Double
     let high: Double
@@ -43,7 +43,7 @@ struct CandleData {
 }
 
 /// Real-time price data with market information
-struct PriceData {
+struct PriceData: Sendable {
     let symbol: String
     let price: Double
     let change24h: Double
@@ -252,6 +252,38 @@ struct AnalysisResult {
     let confidence: Double
     let summary: String
     let recommendations: [String]
+    let dataProvider: String?
+    let priceProvider: String?
+
+    init(
+        symbol: String,
+        timestamp: Date,
+        currentPrice: Double,
+        indicators: [IndicatorResult],
+        patterns: [ChartPattern],
+        supportResistance: [SupportResistanceLevel],
+        signals: [TradingSignal],
+        overallSignal: TradingSignal,
+        confidence: Double,
+        summary: String,
+        recommendations: [String],
+        dataProvider: String? = nil,
+        priceProvider: String? = nil
+    ) {
+        self.symbol = symbol
+        self.timestamp = timestamp
+        self.currentPrice = currentPrice
+        self.indicators = indicators
+        self.patterns = patterns
+        self.supportResistance = supportResistance
+        self.signals = signals
+        self.overallSignal = overallSignal
+        self.confidence = confidence
+        self.summary = summary
+        self.recommendations = recommendations
+        self.dataProvider = dataProvider
+        self.priceProvider = priceProvider
+    }
 }
 
 /// Risk level for trading signals

@@ -5,6 +5,20 @@ All notable changes to CryptoAnalysisMCP will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.4] - 2026-12-23
+
+### Added
+- Zero-key Kraken public exchange provider (`KrakenDataProvider`) appended to `FallbackDataProvider` (`CoinPaprika -> DexPaprika -> Kraken`) for full OHLCV candles (`4h`, `daily`, `weekly`, `monthly`) and ticker fallback when CoinPaprika returns HTTP 402 or 429 (#24).
+- Provider attribution metadata (`data_provider`, `price_provider`, `data_providers`) in price and technical analysis tool responses so callers can see which provider answered.
+- Injectable `URLSession` and explicit `apiKey` initializer on `CryptoDataProvider`, plus mock-transport unit tests (`ExchangeFallbackTests`) covering pair normalisation, monthly aggregation, HTTP 402/429 handling, fallback ordering, and handler metadata.
+
+### Fixed
+- Updated CoinPaprika HTTP 402 error messaging to accurately note the free plan's roughly 1-day `/ohlcv/historical` window and reference `/v1/tickers/{id}/historical?interval=1d` for 1-year close and volume data without highs and lows. Thanks to [@donbagger](https://github.com/donbagger) for confirming the upstream plan behaviour on #24.
+- Added explicit HTTP 429 (`rateLimitExceeded`) handling across `CryptoDataProvider` price, historical OHLCV, and search requests, and stopped double-wrapping `CryptoAnalysisError` in `getCurrentPrice` and `searchCrypto`.
+
+### Documentation
+- Aligned `README.md`, `QUICK_REFERENCE.md`, and `SECURITY.md` with the three-provider fallback chain, verified CoinPaprika free-tier OHLCV limits, supported timeframes, Linux/Docker support, Swift 6.1 and macOS 13+ prerequisites, and the complete 16-tool reference table.
+
 ## [1.3.3] - 2026-12-16
 
 ### Added

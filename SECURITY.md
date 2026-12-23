@@ -1,6 +1,6 @@
 # Security
 
-CryptoAnalysisMCP is a read-only MCP server that queries CoinPaprika and DexPaprika market endpoints. It never places trades, signs transactions, or accesses exchange accounts or wallets.
+CryptoAnalysisMCP is a read-only MCP server that queries CoinPaprika, DexPaprika, and Kraken public market endpoints. It never places trades, signs transactions, or accesses exchange accounts or wallets.
 
 ## API key handling
 

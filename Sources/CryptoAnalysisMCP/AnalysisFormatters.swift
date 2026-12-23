@@ -49,7 +49,7 @@ func parseRiskLevel(_ riskString: String?) -> RiskLevel {
 }
 
 /// Format price data for JSON response
-func formatPriceData(_ priceData: PriceData) -> [String: Any] {
+func formatPriceData(_ priceData: PriceData, provider: String? = nil) -> [String: Any] {
     var result: [String: Any] = [
         "symbol": priceData.symbol,
         "price": priceData.price,
@@ -58,6 +58,10 @@ func formatPriceData(_ priceData: PriceData) -> [String: Any] {
         "volume_24h": priceData.volume24h,
         "timestamp": ISO8601DateFormatter().string(from: priceData.timestamp)
     ]
+
+    if let provider {
+        result["data_provider"] = provider
+    }
     
     if let marketCap = priceData.marketCap {
         result["market_cap"] = marketCap
@@ -138,7 +142,7 @@ func formatSupportResistance(_ level: SupportResistanceLevel) -> [String: Any] {
 
 /// Format analysis result for JSON response
 func formatAnalysisResult(_ result: AnalysisResult) -> [String: Any] {
-    return [
+    var output: [String: Any] = [
         "symbol": result.symbol,
         "timestamp": ISO8601DateFormatter().string(from: result.timestamp),
         "current_price": result.currentPrice,
@@ -165,6 +169,13 @@ func formatAnalysisResult(_ result: AnalysisResult) -> [String: Any] {
             "key_levels_count": result.supportResistance.count
         ]
     ]
+    if let dataProvider = result.dataProvider {
+        output["data_provider"] = dataProvider
+    }
+    if let priceProvider = result.priceProvider {
+        output["price_provider"] = priceProvider
+    }
+    return output
 }
 
 /// Get latest values for each indicator type

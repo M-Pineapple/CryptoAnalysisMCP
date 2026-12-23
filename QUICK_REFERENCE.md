@@ -29,9 +29,10 @@
 - `aggressive` - High risk/reward
 
 ### Timeframes
-- `daily` - Best for free tier
-- `4h` - Pro tier only
-- `weekly` - Longer trends
+- `4h` - 4-hour candles (zero-key via Kraken fallback on listed USD pairs, or paid CoinPaprika key)
+- `daily` - Daily candles (default)
+- `weekly` - Weekly candles
+- `monthly` - Monthly candles
 
 ## 📊 Common Commands
 

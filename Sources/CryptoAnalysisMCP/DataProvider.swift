@@ -1,11 +1,13 @@
 import Foundation
 
 /// Minimal cross-provider surface used by the analysis handler.
-/// Concrete actors (`CryptoDataProvider`, `DexPaprikaDataProvider`) keep
-/// their richer per-provider APIs unchanged; this protocol is the
-/// portable subset the handler relies on for primary + fallback flow.
+/// Concrete actors (`CryptoDataProvider`, `DexPaprikaDataProvider`,
+/// `KrakenDataProvider`) keep their richer per-provider APIs unchanged;
+/// this protocol is the portable subset the handler relies on for primary
+/// + fallback flow.
 protocol DataProvider: Sendable {
-    /// Stable diagnostic name; surfaces in logs (e.g. "CoinPaprika", "DexPaprika").
+    /// Stable diagnostic name; surfaces in logs and response metadata
+    /// (e.g. "CoinPaprika", "DexPaprika", "Kraken").
     var providerName: String { get async }
 
     /// Fetch the latest price snapshot for a symbol (uppercased by caller).

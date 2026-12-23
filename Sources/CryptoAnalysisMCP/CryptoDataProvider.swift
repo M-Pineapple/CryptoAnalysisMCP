@@ -7,6 +7,7 @@ import Logging
 /// Provides cryptocurrency data from various sources
 actor CryptoDataProvider: DataProvider {
     private let logger = Logger(label: "CryptoDataProvider")
+    private let session: URLSession
 
     var providerName: String { "CoinPaprika" }
 
@@ -14,10 +15,23 @@ actor CryptoDataProvider: DataProvider {
     // paid plans (Starter / Pro / Business / Ultimate / Enterprise) live on
     // a separate hostname, api-pro.coinpaprika.com. Switch automatically
     // when COINPAPRIKA_API_KEY is set.
-    private let apiKey: String? = ProcessInfo.processInfo.environment["COINPAPRIKA_API_KEY"]
-    private let coinPaprikaBaseURL: String = ProcessInfo.processInfo.environment["COINPAPRIKA_API_KEY"] != nil
-        ? "https://api-pro.coinpaprika.com/v1"
-        : "https://api.coinpaprika.com/v1"
+    private let apiKey: String?
+    private let coinPaprikaBaseURL: String
+
+    static let paymentRequiredMessage = "CoinPaprika returned HTTP 402 Payment Required. On the free plan, /ohlcv/historical only goes back about 1 day. Set a paid COINPAPRIKA_API_KEY for longer CoinPaprika OHLCV windows (or use /v1/tickers/{id}/historical?interval=1d directly for up to 1 year of close and volume data without highs and lows)."
+
+    init(
+        session: URLSession = .shared,
+        apiKey: String? = ProcessInfo.processInfo.environment["COINPAPRIKA_API_KEY"]
+    ) {
+        self.session = session
+        let trimmedKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effectiveKey = (trimmedKey?.isEmpty == false) ? trimmedKey : nil
+        self.apiKey = effectiveKey
+        self.coinPaprikaBaseURL = effectiveKey != nil
+            ? "https://api-pro.coinpaprika.com/v1"
+            : "https://api.coinpaprika.com/v1"
+    }
 
     /// Builds a `URLRequest` with the `Authorization` header set to the bare
     /// API key when one is configured. CoinPaprika expects the bare key —
@@ -129,15 +143,18 @@ actor CryptoDataProvider: DataProvider {
         logger.info("Fetching price data for \(upperSymbol) from CoinPaprika")
 
         do {
-            let (data, response) = try await URLSession.shared.data(for: authedRequest(url))
+            let (data, response) = try await session.data(for: authedRequest(url))
 
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw CryptoAnalysisError.networkError("Invalid response")
             }
 
-            // Check for payment required error
             if httpResponse.statusCode == 402 {
-                throw CryptoAnalysisError.networkError("This endpoint requires a paid CoinPaprika API subscription. Free tier includes 1 year of daily historical data - try using 'daily' timeframe.")
+                throw CryptoAnalysisError.networkError(Self.paymentRequiredMessage)
+            }
+
+            if httpResponse.statusCode == 429 {
+                throw CryptoAnalysisError.rateLimitExceeded
             }
 
             guard (200...299).contains(httpResponse.statusCode) else {
@@ -175,6 +192,9 @@ actor CryptoDataProvider: DataProvider {
 
             return priceData
 
+        } catch let error as CryptoAnalysisError {
+            logger.error("Failed to fetch price data: \(error)")
+            throw error
         } catch {
             logger.error("Failed to fetch price data: \(error)")
             throw CryptoAnalysisError.networkError(error.localizedDescription)
@@ -184,7 +204,8 @@ actor CryptoDataProvider: DataProvider {
     /// Get historical OHLCV data
     func getHistoricalData(symbol: String, timeframe: Timeframe, periods: Int = 100) async throws -> [CandleData] {
         let upperSymbol = symbol.uppercased()
-        let cacheKey = "\(upperSymbol)_\(timeframe.rawValue)_\(periods)"
+        let requestedPeriods = max(1, periods)
+        let cacheKey = "\(upperSymbol)_\(timeframe.rawValue)_\(requestedPeriods)"
         
         // Check cache first
         if let cached = historicalCache[cacheKey],
@@ -202,17 +223,20 @@ actor CryptoDataProvider: DataProvider {
         
         switch timeframe {
         case .fourHour:
-            startDate = endDate.addingTimeInterval(-Double(periods) * 4 * 60 * 60)
+            startDate = endDate.addingTimeInterval(-Double(requestedPeriods) * 4 * 60 * 60)
         case .daily:
-            startDate = endDate.addingTimeInterval(-Double(periods) * 24 * 60 * 60)
+            startDate = endDate.addingTimeInterval(-Double(requestedPeriods) * 24 * 60 * 60)
         case .weekly:
-            startDate = endDate.addingTimeInterval(-Double(periods) * 7 * 24 * 60 * 60)
+            startDate = endDate.addingTimeInterval(-Double(requestedPeriods) * 7 * 24 * 60 * 60)
         case .monthly:
-            startDate = endDate.addingTimeInterval(-Double(periods) * 30 * 24 * 60 * 60)
+            startDate = endDate.addingTimeInterval(-Double(requestedPeriods) * 30 * 24 * 60 * 60)
         }
         
-        // Format dates
+        // Format dates in UTC Gregorian POSIX so non-UTC / non-Gregorian hosts stay consistent
         let dateFormatter = DateFormatter()
+        dateFormatter.locale = Locale(identifier: "en_US_POSIX")
+        dateFormatter.calendar = Calendar(identifier: .gregorian)
+        dateFormatter.timeZone = TimeZone(secondsFromGMT: 0)
         dateFormatter.dateFormat = "yyyy-MM-dd"
         
         let startDateString = dateFormatter.string(from: startDate)
@@ -240,15 +264,18 @@ actor CryptoDataProvider: DataProvider {
         logger.info("Fetching historical data for \(upperSymbol) from \(startDateString) to \(endDateString)")
         
         do {
-            let (data, response) = try await URLSession.shared.data(for: authedRequest(url))
+            let (data, response) = try await session.data(for: authedRequest(url))
             
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw CryptoAnalysisError.networkError("Invalid response")
             }
             
-            // Check for payment required error
             if httpResponse.statusCode == 402 {
-                throw CryptoAnalysisError.networkError("This endpoint requires a paid CoinPaprika API subscription. Free tier includes 1 year of daily historical data - try using 'daily' timeframe.")
+                throw CryptoAnalysisError.networkError(Self.paymentRequiredMessage)
+            }
+            
+            if httpResponse.statusCode == 429 {
+                throw CryptoAnalysisError.rateLimitExceeded
             }
             
             guard (200...299).contains(httpResponse.statusCode) else {
@@ -271,6 +298,10 @@ actor CryptoDataProvider: DataProvider {
                     volume: ohlcv.volume
                 )
             }.sorted { $0.timestamp < $1.timestamp }
+            
+            guard !candles.isEmpty else {
+                throw CryptoAnalysisError.insufficientData("CoinPaprika returned no OHLCV candles for \(upperSymbol)")
+            }
             
             // Cache the result
             historicalCache[cacheKey] = (candles, Date())
@@ -378,11 +409,22 @@ extension CryptoDataProvider {
         }
         
         do {
-            let (data, response) = try await URLSession.shared.data(for: authedRequest(url))
+            let (data, response) = try await session.data(for: authedRequest(url))
             
-            guard let httpResponse = response as? HTTPURLResponse,
-                  (200...299).contains(httpResponse.statusCode) else {
+            guard let httpResponse = response as? HTTPURLResponse else {
                 throw CryptoAnalysisError.networkError("Invalid response")
+            }
+            
+            if httpResponse.statusCode == 402 {
+                throw CryptoAnalysisError.networkError(Self.paymentRequiredMessage)
+            }
+            
+            if httpResponse.statusCode == 429 {
+                throw CryptoAnalysisError.rateLimitExceeded
+            }
+            
+            guard (200...299).contains(httpResponse.statusCode) else {
+                throw CryptoAnalysisError.networkError("HTTP Error \(httpResponse.statusCode)")
             }
             
             let searchResponse = try JSONDecoder().decode(CoinPaprikaSearchResponse.self, from: data)
@@ -390,6 +432,9 @@ extension CryptoDataProvider {
             return searchResponse.currencies.map { currency in
                 (symbol: currency.symbol, name: currency.name, id: currency.id)
             }
+        } catch let error as CryptoAnalysisError {
+            logger.error("Search failed: \(error)")
+            throw error
         } catch {
             logger.error("Search failed: \(error)")
             throw CryptoAnalysisError.networkError(error.localizedDescription)

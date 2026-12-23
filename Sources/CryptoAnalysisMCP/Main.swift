@@ -5,7 +5,7 @@ import Logging
 @main
 struct CryptoAnalysisMCP: AsyncParsableCommand {
     /// Single source of truth for the server version.
-    static let serverVersion = "1.3.3"
+    static let serverVersion = "1.3.4"
 
     static let configuration = CommandConfiguration(
         commandName: "crypto-analysis-mcp",
@@ -112,7 +112,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
                     ),
                     "timeframe": createProperty(
                         type: "string",
-                        description: "Timeframe: 4h, daily, weekly (default: daily)"
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
                     ),
                     "indicators": createProperty(
                         type: "array",
@@ -138,7 +138,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
                     ),
                     "timeframe": createProperty(
                         type: "string",
-                        description: "Timeframe: 4h, daily, weekly (default: daily)"
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
                     )
                 ],
                 required: ["symbol"]
@@ -180,7 +180,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
                     ),
                     "timeframe": createProperty(
                         type: "string",
-                        description: "Timeframe: 4h, daily, weekly (default: daily)"
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
                     )
                 ],
                 required: ["symbol"]
@@ -201,7 +201,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
                     ),
                     "timeframe": createProperty(
                         type: "string",
-                        description: "Timeframe: 4h, daily, weekly (default: daily)"
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
                     )
                 ],
                 required: ["symbol"]
@@ -222,7 +222,7 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
                     ),
                     "timeframe": createProperty(
                         type: "string",
-                        description: "Timeframe: 4h, daily, weekly (default: daily)"
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
                     ),
                     "risk_level": createProperty(
                         type: "string",
@@ -240,9 +240,8 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
 // MARK: - Crypto Analysis Handler
 
 actor CryptoAnalysisHandler {
-    private let coinPaprikaProvider = CryptoDataProvider()
     private let dexProvider = DexPaprikaDataProvider()
-    private let dataProvider: any DataProvider
+    private let fallbackProvider: FallbackDataProvider
     private let technicalAnalyzer = TechnicalAnalyzer()
     private let patternRecognizer = ChartPatternRecognizer()
     private let supportResistanceAnalyzer = SupportResistanceAnalyzer()
@@ -253,7 +252,16 @@ actor CryptoAnalysisHandler {
     private let cacheTimeout: TimeInterval = 120 // 2 minutes
 
     init() {
-        self.dataProvider = FallbackDataProvider([coinPaprikaProvider, dexProvider])
+        self.fallbackProvider = FallbackDataProvider([
+            CryptoDataProvider(),
+            dexProvider,
+            KrakenDataProvider()
+        ])
+    }
+
+    /// Testable initializer allowing injected mock providers.
+    init(providers: [any DataProvider]) {
+        self.fallbackProvider = FallbackDataProvider(providers)
     }
 
     /// Direct DEX accessor for v1.1 DexPaprika-specific tools that need
@@ -270,9 +278,9 @@ actor CryptoAnalysisHandler {
         }
 
         do {
-            let priceData = try await dataProvider.getCurrentPrice(symbol: symbol.uppercased())
-            logger.info("Retrieved price data for \(symbol): $\(String(format: "%.2f", priceData.price))")
-            return formatPriceData(priceData)
+            let priceResult = try await fallbackProvider.getCurrentPriceWithProvider(symbol: symbol.uppercased())
+            logger.info("Retrieved price data for \(symbol) via \(priceResult.provider): $\(String(format: "%.2f", priceResult.data.price))")
+            return formatPriceData(priceResult.data, provider: priceResult.provider)
         } catch {
             logger.error("Failed to get price for \(symbol): \(error)")
             return ["error": "Failed to fetch price data: \(error.localizedDescription)"]
@@ -287,11 +295,12 @@ actor CryptoAnalysisHandler {
         let timeframe = parseTimeframe(arguments["timeframe"] as? String)
         
         do {
-            let historicalData = try await dataProvider.getHistoricalData(
+            let histResult = try await fallbackProvider.getHistoricalDataWithProvider(
                 symbol: symbol.uppercased(),
                 timeframe: timeframe,
                 periods: 200
             )
+            let historicalData = histResult.candles
             
             guard !historicalData.isEmpty else {
                 return ["error": "No historical data available for \(symbol)"]
@@ -300,12 +309,13 @@ actor CryptoAnalysisHandler {
             let indicators = await technicalAnalyzer.calculateAllIndicators(data: historicalData)
             let latestIndicators = getLatestIndicatorValues(indicators)
             
-            logger.info("Calculated \(indicators.count) indicators for \(symbol)")
+            logger.info("Calculated \(indicators.count) indicators for \(symbol) via \(histResult.provider)")
             
             return [
                 "symbol": symbol.uppercased(),
                 "timeframe": timeframe.rawValue,
                 "timestamp": ISO8601DateFormatter().string(from: Date()),
+                "data_provider": histResult.provider,
                 "indicators": latestIndicators,
                 "data_points": historicalData.count
             ]
@@ -323,11 +333,12 @@ actor CryptoAnalysisHandler {
         let timeframe = parseTimeframe(arguments["timeframe"] as? String)
         
         do {
-            let historicalData = try await dataProvider.getHistoricalData(
+            let histResult = try await fallbackProvider.getHistoricalDataWithProvider(
                 symbol: symbol.uppercased(),
                 timeframe: timeframe,
                 periods: 100
             )
+            let historicalData = histResult.candles
             
             guard !historicalData.isEmpty else {
                 return ["error": "No historical data available for \(symbol)"]
@@ -335,12 +346,13 @@ actor CryptoAnalysisHandler {
             
             let patterns = await patternRecognizer.detectPatterns(data: historicalData)
             
-            logger.info("Detected \(patterns.count) patterns for \(symbol)")
+            logger.info("Detected \(patterns.count) patterns for \(symbol) via \(histResult.provider)")
             
             return [
                 "symbol": symbol.uppercased(),
                 "timeframe": timeframe.rawValue,
                 "timestamp": ISO8601DateFormatter().string(from: Date()),
+                "data_provider": histResult.provider,
                 "patterns": patterns.map(formatPattern),
                 "pattern_count": patterns.count
             ]
@@ -356,17 +368,20 @@ actor CryptoAnalysisHandler {
         }
         
         var timeframeResults: [String: [String: Any]] = [:]
+        var providersUsed: Set<String> = []
         let timeframes: [Timeframe] = [.fourHour, .daily, .weekly]
         
         for timeframe in timeframes {
             do {
-                let data = try await dataProvider.getHistoricalData(
+                let histResult = try await fallbackProvider.getHistoricalDataWithProvider(
                     symbol: symbol.uppercased(),
                     timeframe: timeframe,
                     periods: 100
                 )
+                let data = histResult.candles
                 
                 if !data.isEmpty {
+                    providersUsed.insert(histResult.provider)
                     let indicators = await technicalAnalyzer.calculateAllIndicators(data: data)
                     let patterns = await patternRecognizer.detectPatterns(data: data)
                     let levels = await supportResistanceAnalyzer.findKeyLevels(data: data, timeframe: timeframe)
@@ -374,6 +389,7 @@ actor CryptoAnalysisHandler {
                     let (overallSignal, confidence) = await technicalAnalyzer.generateOverallSignal(indicators: indicators)
                     
                     timeframeResults[timeframe.rawValue] = [
+                        "data_provider": histResult.provider,
                         "indicators": getLatestIndicatorValues(indicators),
                         "patterns": patterns.map(formatPattern),
                         "key_levels": levels.prefix(5).map(formatSupportResistance),
@@ -390,6 +406,7 @@ actor CryptoAnalysisHandler {
         return [
             "symbol": symbol.uppercased(),
             "timestamp": ISO8601DateFormatter().string(from: Date()),
+            "data_providers": providersUsed.sorted(),
             "timeframes": timeframeResults,
             "analysis_summary": generateMultiTimeframeSummary(timeframeResults)
         ]
@@ -404,13 +421,15 @@ actor CryptoAnalysisHandler {
         let timeframe = parseTimeframe(arguments["timeframe"] as? String)
         
         do {
-            let data = try await dataProvider.getHistoricalData(
+            let histResult = try await fallbackProvider.getHistoricalDataWithProvider(
                 symbol: symbol.uppercased(),
                 timeframe: timeframe,
                 periods: 100
             )
+            let data = histResult.candles
             
-            let currentPrice = try await dataProvider.getCurrentPrice(symbol: symbol.uppercased())
+            let priceResult = try await fallbackProvider.getCurrentPriceWithProvider(symbol: symbol.uppercased())
+            let currentPrice = priceResult.data
             let indicators = await technicalAnalyzer.calculateAllIndicators(data: data)
             let patterns = await patternRecognizer.detectPatterns(data: data)
             let levels = await supportResistanceAnalyzer.findKeyLevels(data: data)
@@ -425,6 +444,8 @@ actor CryptoAnalysisHandler {
                 patterns: patterns,
                 levels: levels,
                 currentPrice: currentPrice,
+                dataProvider: histResult.provider,
+                priceProvider: priceResult.provider,
                 analyzer: technicalAnalyzer
             )
         } catch {
@@ -441,21 +462,25 @@ actor CryptoAnalysisHandler {
         let timeframe = parseTimeframe(arguments["timeframe"] as? String)
         
         do {
-            let data = try await dataProvider.getHistoricalData(
+            let histResult = try await fallbackProvider.getHistoricalDataWithProvider(
                 symbol: symbol.uppercased(),
                 timeframe: timeframe,
                 periods: 100
             )
+            let data = histResult.candles
             
             let levels = await supportResistanceAnalyzer.findKeyLevels(data: data, timeframe: timeframe)
-            let currentPrice = try await dataProvider.getCurrentPrice(symbol: symbol.uppercased())
+            let priceResult = try await fallbackProvider.getCurrentPriceWithProvider(symbol: symbol.uppercased())
+            let currentPrice = priceResult.data
             
             return supportResistanceJSON(
                 symbol: symbol.uppercased(),
                 timeframeRaw: timeframe.rawValue,
                 currentPrice: currentPrice.price,
                 levels: levels,
-                timestamp: ISO8601DateFormatter().string(from: Date())
+                timestamp: ISO8601DateFormatter().string(from: Date()),
+                dataProvider: histResult.provider,
+                priceProvider: priceResult.provider
             )
         } catch {
             logger.error("Failed to find levels: \(error)")
@@ -482,12 +507,14 @@ actor CryptoAnalysisHandler {
         do {
             logger.info("Performing full analysis for \(symbol)")
             
-            let currentPrice = try await dataProvider.getCurrentPrice(symbol: symbol.uppercased())
-            let historicalData = try await dataProvider.getHistoricalData(
+            let priceResult = try await fallbackProvider.getCurrentPriceWithProvider(symbol: symbol.uppercased())
+            let currentPrice = priceResult.data
+            let histResult = try await fallbackProvider.getHistoricalDataWithProvider(
                 symbol: symbol.uppercased(),
                 timeframe: timeframe,
                 periods: 200
             )
+            let historicalData = histResult.candles
             
             // Perform all analyses
             async let indicators = technicalAnalyzer.calculateAllIndicators(data: historicalData)
@@ -522,13 +549,15 @@ actor CryptoAnalysisHandler {
                     patterns: detectedPatterns,
                     levels: keyLevels,
                     riskLevel: riskLevel
-                )
+                ),
+                dataProvider: histResult.provider,
+                priceProvider: priceResult.provider
             )
             
             // Cache the result
             await storeAnalysis(analysisResult, for: cacheKey)
             
-            logger.info("Completed full analysis for \(symbol)")
+            logger.info("Completed full analysis for \(symbol) via \(histResult.provider)")
             
             return formatAnalysisResult(analysisResult)
         } catch {
@@ -549,6 +578,8 @@ actor CryptoAnalysisHandler {
         patterns: [ChartPattern],
         levels: [SupportResistanceLevel],
         currentPrice: PriceData,
+        dataProvider: String,
+        priceProvider: String,
         analyzer: TechnicalAnalyzer
     ) async -> sending [String: Any] {
         let signals = await generateTradingSignals(
@@ -564,6 +595,8 @@ actor CryptoAnalysisHandler {
             "timeframe": timeframe.rawValue,
             "risk_level": riskLevel.rawValue,
             "current_price": currentPrice.price,
+            "data_provider": dataProvider,
+            "price_provider": priceProvider,
             "timestamp": ISO8601DateFormatter().string(from: Date()),
             "signals": signals
         ]
@@ -575,12 +608,16 @@ actor CryptoAnalysisHandler {
         timeframeRaw: String,
         currentPrice: Double,
         levels: [SupportResistanceLevel],
-        timestamp: String
+        timestamp: String,
+        dataProvider: String,
+        priceProvider: String
     ) -> sending [String: Any] {
         [
             "symbol": symbol,
             "timeframe": timeframeRaw,
             "current_price": currentPrice,
+            "data_provider": dataProvider,
+            "price_provider": priceProvider,
             "timestamp": timestamp,
             "support_levels": levels.filter { $0.type == .support }.map(formatSupportResistance),
             "resistance_levels": levels.filter { $0.type == .resistance }.map(formatSupportResistance),

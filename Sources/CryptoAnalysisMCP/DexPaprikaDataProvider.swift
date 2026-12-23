@@ -8,6 +8,11 @@ import Logging
 /// NO API KEY REQUIRED - Completely free access
 actor DexPaprikaDataProvider: DataProvider {
     internal let logger = Logger(label: "DexPaprikaDataProvider")
+    internal let session: URLSession
+
+    init(session: URLSession = .shared) {
+        self.session = session
+    }
 
     var providerName: String { "DexPaprika" }
 
@@ -76,7 +81,7 @@ actor DexPaprikaDataProvider: DataProvider {
         logger.info("Fetching available networks from DexPaprika")
         
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await session.data(from: url)
             
             guard let httpResponse = response as? HTTPURLResponse,
                   (200...299).contains(httpResponse.statusCode) else {
@@ -112,7 +117,7 @@ actor DexPaprikaDataProvider: DataProvider {
         logger.info("Searching for '\(query)' on DexPaprika")
         
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await session.data(from: url)
             
             guard let httpResponse = response as? HTTPURLResponse,
                   (200...299).contains(httpResponse.statusCode) else {
@@ -152,7 +157,7 @@ actor DexPaprikaDataProvider: DataProvider {
         logger.info("Fetching token data from DexPaprika: \(networkId)/\(address)")
         
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await session.data(from: url)
             
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw CryptoAnalysisError.networkError("Invalid response")

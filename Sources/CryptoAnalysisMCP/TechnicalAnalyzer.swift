@@ -9,7 +9,7 @@ actor TechnicalAnalyzer {
     
     /// Calculate Simple Moving Average
     func calculateSMA(data: [CandleData], period: Int) -> [IndicatorResult] {
-        guard data.count >= period else { return [] }
+        guard period > 0, data.count >= period else { return [] }
         
         var results: [IndicatorResult] = []
         
@@ -34,7 +34,7 @@ actor TechnicalAnalyzer {
     
     /// Calculate Exponential Moving Average
     func calculateEMA(data: [CandleData], period: Int) -> [IndicatorResult] {
-        guard data.count >= period else { return [] }
+        guard period > 0, data.count >= period else { return [] }
         
         let multiplier = 2.0 / (Double(period) + 1.0)
         var results: [IndicatorResult] = []
@@ -68,7 +68,7 @@ actor TechnicalAnalyzer {
     
     /// Calculate Relative Strength Index (RSI)
     func calculateRSI(data: [CandleData], period: Int = 14) -> [IndicatorResult] {
-        guard data.count > period else { return [] }
+        guard period > 0, data.count > period else { return [] }
         
         var results: [IndicatorResult] = []
         var gains: [Double] = []
@@ -89,8 +89,15 @@ actor TechnicalAnalyzer {
             let avgGain = recentGains.reduce(0, +) / Double(period)
             let avgLoss = recentLosses.reduce(0, +) / Double(period)
             
-            let rs = avgLoss == 0 ? 100 : avgGain / avgLoss
-            let rsi = 100 - (100 / (1 + rs))
+            let rsi: Double
+            if avgGain == 0 && avgLoss == 0 {
+                rsi = 50.0
+            } else if avgLoss == 0 {
+                rsi = 100.0
+            } else {
+                let rs = avgGain / avgLoss
+                rsi = 100.0 - (100.0 / (1.0 + rs))
+            }
             
             let signal = determineRSISignal(rsi: rsi)
             
@@ -108,7 +115,7 @@ actor TechnicalAnalyzer {
     
     /// Calculate Stochastic Oscillator
     func calculateStochastic(data: [CandleData], kPeriod: Int = 14, dPeriod: Int = 3) -> [IndicatorResult] {
-        guard data.count >= kPeriod else { return [] }
+        guard kPeriod > 0, dPeriod > 0, data.count >= kPeriod else { return [] }
         
         var kValues: [Double] = []
         var results: [IndicatorResult] = []
@@ -145,7 +152,7 @@ actor TechnicalAnalyzer {
     
     /// Calculate MACD (Moving Average Convergence Divergence)
     func calculateMACD(data: [CandleData], fastPeriod: Int = 12, slowPeriod: Int = 26, signalPeriod: Int = 9) -> [IndicatorResult] {
-        guard data.count >= slowPeriod else { return [] }
+        guard fastPeriod > 0, slowPeriod > fastPeriod, signalPeriod > 0, data.count >= slowPeriod else { return [] }
         
         let fastEMA = calculateEMA(data: data, period: fastPeriod)
         let slowEMA = calculateEMA(data: data, period: slowPeriod)
@@ -198,7 +205,7 @@ actor TechnicalAnalyzer {
     
     /// Calculate Bollinger Bands
     func calculateBollingerBands(data: [CandleData], period: Int = 20, standardDeviations: Double = 2.0) -> [IndicatorResult] {
-        guard data.count >= period else { return [] }
+        guard period > 0, data.count >= period else { return [] }
         
         var results: [IndicatorResult] = []
         
@@ -218,6 +225,9 @@ actor TechnicalAnalyzer {
             let lowerBand = sma - (standardDeviations * stdDev)
             
             let currentPrice = data[i].close
+            let bandRange = upperBand - lowerBand
+            let bandwidth = sma != 0 ? bandRange / sma : 0.0
+            let percentB = bandRange > 0 ? (currentPrice - lowerBand) / bandRange : 0.5
             let signal = determineBollingerSignal(price: currentPrice, upper: upperBand, middle: sma, lower: lowerBand)
             
             results.append(IndicatorResult(
@@ -230,8 +240,8 @@ actor TechnicalAnalyzer {
                     "standardDeviations": standardDeviations,
                     "upperBand": upperBand,
                     "lowerBand": lowerBand,
-                    "bandwidth": (upperBand - lowerBand) / sma,
-                    "percentB": (currentPrice - lowerBand) / (upperBand - lowerBand)
+                    "bandwidth": bandwidth,
+                    "percentB": percentB
                 ]
             ))
         }
@@ -243,7 +253,7 @@ actor TechnicalAnalyzer {
     
     /// Calculate Williams %R
     func calculateWilliamsR(data: [CandleData], period: Int = 14) -> [IndicatorResult] {
-        guard data.count >= period else { return [] }
+        guard period > 0, data.count >= period else { return [] }
         
         var results: [IndicatorResult] = []
         
@@ -359,7 +369,8 @@ extension TechnicalAnalyzer {
     }
     
     private func determineBollingerSignal(price: Double, upper: Double, middle: Double, lower: Double) -> TradingSignal {
-        let percentB = (price - lower) / (upper - lower)
+        let bandRange = upper - lower
+        let percentB = bandRange > 0 ? (price - lower) / bandRange : 0.5
         
         if percentB >= 1.0 {
             return .sell // Price above upper band (overbought)

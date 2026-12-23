@@ -28,7 +28,7 @@ extension DexPaprikaDataProvider {
         logger.info("Fetching pools on \(networkId)")
         
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await session.data(from: url)
             
             guard let httpResponse = response as? HTTPURLResponse,
                   (200...299).contains(httpResponse.statusCode) else {
@@ -58,7 +58,7 @@ extension DexPaprikaDataProvider {
         logger.info("Fetching pools for \(dex) on \(networkId)")
         
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await session.data(from: url)
             
             guard let httpResponse = response as? HTTPURLResponse,
                   (200...299).contains(httpResponse.statusCode) else {
@@ -94,7 +94,7 @@ extension DexPaprikaDataProvider {
         logger.info("Fetching pool details for \(poolAddress) on \(networkId)")
         
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await session.data(from: url)
             
             guard let httpResponse = response as? HTTPURLResponse,
                   (200...299).contains(httpResponse.statusCode) else {
@@ -123,7 +123,7 @@ extension DexPaprikaDataProvider {
         logger.info("Fetching pools for token \(tokenAddress)")
         
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await session.data(from: url)
             
             guard let httpResponse = response as? HTTPURLResponse,
                   (200...299).contains(httpResponse.statusCode) else {
@@ -161,7 +161,7 @@ extension DexPaprikaDataProvider {
         logger.info("Fetching DEXes on \(networkId)")
         
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await session.data(from: url)
             
             guard let httpResponse = response as? HTTPURLResponse,
                   (200...299).contains(httpResponse.statusCode) else {
@@ -196,7 +196,7 @@ extension DexPaprikaDataProvider {
         logger.info("Fetching OHLCV data for pool \(poolAddress)")
         
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await session.data(from: url)
             
             guard let httpResponse = response as? HTTPURLResponse,
                   (200...299).contains(httpResponse.statusCode) else {
@@ -248,8 +248,10 @@ extension DexPaprikaDataProvider {
         let bestPrice = allPrices.first
         let worstPrice = allPrices.last
         
-        // Calculate average
-        let avgPrice = allPrices.reduce(0.0) { $0 + $1.priceUsd } / Double(allPrices.count)
+        // Calculate average (guard against empty pools to avoid 0/0 NaN)
+        let avgPrice = allPrices.isEmpty
+            ? 0.0
+            : allPrices.reduce(0.0) { $0 + $1.priceUsd } / Double(allPrices.count)
         
         return TokenDexComparison(
             tokenAddress: tokenAddress,

@@ -400,10 +400,10 @@ class MCPServer {
             ]
         ]
         
-        var responsePayload: [String: Any] = ["content": mcpContent]
-        if encoded.isError {
-            responsePayload["isError"] = true
-        }
+        let responsePayload: [String: Any] = [
+            "content": mcpContent,
+            "isError": encoded.isError
+        ]
         await sendResponse(id: id, result: responsePayload)
     }
     

@@ -627,8 +627,8 @@ actor CryptoAnalysisHandler {
             "timestamp": timestamp,
             "support_levels": levels.filter { $0.type == .support }.map(formatSupportResistance),
             "resistance_levels": levels.filter { $0.type == .resistance }.map(formatSupportResistance),
-            "nearest_support": findNearestLevel(levels.filter { $0.type == .support }, to: currentPrice) as Any,
-            "nearest_resistance": findNearestLevel(levels.filter { $0.type == .resistance }, to: currentPrice) as Any
+            "nearest_support": findNearestLevel(levels.filter { $0.type == .support }, to: currentPrice) ?? NSNull(),
+            "nearest_resistance": findNearestLevel(levels.filter { $0.type == .resistance }, to: currentPrice) ?? NSNull()
         ]
     }
 
@@ -693,8 +693,8 @@ actor CryptoAnalysisHandler {
             ],
             "risk_adjusted": confidence >= riskLevel.signalThreshold,
             "entry_price": currentPrice.price,
-            "stop_loss": calculateStopLoss(signal: finalSignal, price: currentPrice.price, levels: levels) as Any,
-            "take_profit": calculateTakeProfit(signal: finalSignal, price: currentPrice.price, levels: levels) as Any,
+            "stop_loss": calculateStopLoss(signal: finalSignal, price: currentPrice.price, levels: levels) ?? NSNull(),
+            "take_profit": calculateTakeProfit(signal: finalSignal, price: currentPrice.price, levels: levels) ?? NSNull(),
             "reasoning": generateSignalReasoning(
                 signal: finalSignal,
                 indicators: indicators,

@@ -85,12 +85,15 @@ CryptoAnalysisMCP is provided **for informational and educational purposes only*
 
 ## What's new in v1.3
 
-### Automatic exchange OHLCV fallback (v1.3.4)
+### Exchange fallback, safety guards, and protocol fixes (v1.3.4)
 - Added `KrakenDataProvider`, a zero-key public exchange provider appended to `FallbackDataProvider` (`CoinPaprika -> DexPaprika -> Kraken`).
 - Automatically resolves `4h`, `daily`, `weekly`, and UTC-aggregated `monthly` OHLCV candles from Kraken's public `/0/public/OHLC` API (and ticker fallback via `/0/public/Ticker`) when CoinPaprika returns HTTP 402 or 429.
 - Added `data_provider`, `price_provider`, and `data_providers` fields to tool outputs so callers can see which provider answered.
-- Fixed CoinPaprika 402 error text to reflect the free plan's roughly 1-day `/ohlcv/historical` window and note `/v1/tickers/{id}/historical?interval=1d` for 1-year close/volume history without highs and lows.
-- Added explicit HTTP 429 handling in `CryptoDataProvider` and mock-transport unit tests (`ExchangeFallbackTests`).
+- Fixed CoinPaprika 402 error text to reflect the free plan's roughly 1-day `/ohlcv/historical` window and note `/v1/tickers/{id}/historical?interval=1d` for 1-year close/volume history without highs and lows, plus explicit HTTP 429 handling.
+- Guarded `JSONSerialization` against `NaN`, `Infinity`, and boxed `nil` optionals across both transports and added division guards in Bollinger Bands, `get_pool_ohlcv`, `compare_dex_prices`, `SupportResistanceAnalyzer`, and CoinPaprika 24h price change (#26).
+- Fixed RSI to return `50.0` (hold) on flat windows and `100.0` (sell) on pure-gain windows (#27).
+- Updated `MCPSDKBridge` (and `--use-legacy`) to return `isError: true` when a tool handler reports an error payload (#28).
+- Added mock-transport and protocol regression suites (`ExchangeFallbackTests`, `SafetyAndProtocolTests`, and stdio `isError` coverage).
 
 ### Linux, CI, and security boundaries (v1.3.3)
 - Added Linux build support and a `Dockerfile` (`swift:6.1-jammy`) for containerised stdio hosts.

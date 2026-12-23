@@ -157,24 +157,87 @@ struct SafetyAndProtocolTests {
 
     // MARK: - #26 JSONSerialization NaN / Infinity / Boxed-Nil Guard
 
-    @Test("MCPSDKBridge.encodeToolResult sanitises NaN, Infinity, -Infinity, and boxed nil without crashing")
+    @Test("MCPSDKBridge.encodeToolResult sanitises NaN, Infinity, -Infinity, Decimal, integer widths, and boxed nil without crashing")
     func encodeToolResultSanitisesNonFiniteAndBoxedNil() throws {
+        struct CustomMarker: CustomStringConvertible {
+            var description: String { "custom-marker" }
+        }
+
+        struct DecodedSanitizedPayload: Decodable {
+            struct Nested: Decodable {
+                let percentB: Double?
+                let list: [StringOrNumberOrNull]
+            }
+
+            let symbol: String
+            let ok: Bool
+            let count: Int
+            let i8: Int
+            let i16: Int
+            let u8: Int
+            let u16: Int
+            let u32: Int
+            let price: Double
+            let finite_dec: Double
+            let nan_dec: Double?
+            let nan_double: Double?
+            let pos_inf: Double?
+            let neg_inf: Double?
+            let nan_float: Double?
+            let inf_float: Double?
+            let ns_nan: Double?
+            let ns_inf: Double?
+            let ns_bool: Bool
+            let ns_int: Int
+            let nil_opt: Double?
+            let nan_opt: Double?
+            let fallback_type: String
+            let nested: Nested
+        }
+
+        enum StringOrNumberOrNull: Decodable, Equatable {
+            case number(Double)
+            case string(String)
+            case null
+
+            init(from decoder: Decoder) throws {
+                let c = try decoder.singleValueContainer()
+                if c.decodeNil() {
+                    self = .null
+                } else if let d = try? c.decode(Double.self) {
+                    self = .number(d)
+                } else {
+                    self = .string(try c.decode(String.self))
+                }
+            }
+        }
+
         let optionalNilDouble: Double? = nil
         let optionalNaN: Double? = Double.nan
         let payload: [String: Any] = [
             "symbol": "STABLE",
             "ok": true,
             "count": 42,
-            "price": 1.0,
+            "i8": Int8(-8),
+            "i16": Int16(-16),
+            "u8": UInt8(8),
+            "u16": UInt16(16),
+            "u32": UInt32(32),
+            "price": 1.25,
+            "finite_dec": Decimal(string: "12.5")!,
+            "nan_dec": Decimal.nan,
             "nan_double": Double.nan,
             "pos_inf": Double.infinity,
             "neg_inf": -Double.infinity,
             "nan_float": Float.nan,
+            "inf_float": Float.infinity,
             "ns_nan": NSNumber(value: Double.nan),
+            "ns_inf": NSNumber(value: Double.infinity),
             "ns_bool": NSNumber(value: true),
             "ns_int": NSNumber(value: 7),
             "nil_opt": optionalNilDouble as Any,
             "nan_opt": optionalNaN as Any,
+            "fallback_type": CustomMarker(),
             "nested": [
                 "percentB": Double.nan,
                 "list": [1.5, Double.infinity, -Double.infinity, "ok"]
@@ -184,34 +247,72 @@ struct SafetyAndProtocolTests {
         // Precondition: raw payload is NOT valid JSON for JSONSerialization on macOS.
         #expect(!JSONSerialization.isValidJSONObject(payload))
 
-        let encoded = MCPSDKBridge.encodeToolResult(payload)
+        let encoded = MCPSDKBridge.encodeToolResult(payload, options: [.sortedKeys])
         #expect(encoded.isError == false)
 
+        // Strict JSONDecoder decoding ensures JSON `true` cannot alias `1`,
+        // integer widths serialise as JSON numbers on both macOS and Linux,
+        // and non-integral floats decode cleanly as Double on both platforms.
         let parsedData = try #require(encoded.text.data(using: .utf8))
-        let parsed = try #require(try JSONSerialization.jsonObject(with: parsedData) as? [String: Any])
+        let decoded = try JSONDecoder().decode(DecodedSanitizedPayload.self, from: parsedData)
 
-        #expect(parsed["symbol"] as? String == "STABLE")
-        #expect(parsed["ok"] as? Bool == true)
-        #expect(parsed["count"] as? Int == 42)
-        #expect(parsed["price"] as? Double == 1.0)
-        #expect(parsed["ns_bool"] as? Bool == true)
-        #expect(parsed["ns_int"] as? Int == 7)
-        #expect(parsed["nan_double"] is NSNull)
-        #expect(parsed["pos_inf"] is NSNull)
-        #expect(parsed["neg_inf"] is NSNull)
-        #expect(parsed["nan_float"] is NSNull)
-        #expect(parsed["ns_nan"] is NSNull)
-        #expect(parsed["nil_opt"] is NSNull)
-        #expect(parsed["nan_opt"] is NSNull)
+        #expect(decoded.symbol == "STABLE")
+        #expect(decoded.ok == true)
+        #expect(decoded.count == 42)
+        #expect(decoded.i8 == -8)
+        #expect(decoded.i16 == -16)
+        #expect(decoded.u8 == 8)
+        #expect(decoded.u16 == 16)
+        #expect(decoded.u32 == 32)
+        #expect(decoded.price == 1.25)
+        #expect(decoded.finite_dec == 12.5)
+        #expect(decoded.nan_dec == nil)
+        #expect(decoded.nan_double == nil)
+        #expect(decoded.pos_inf == nil)
+        #expect(decoded.neg_inf == nil)
+        #expect(decoded.nan_float == nil)
+        #expect(decoded.inf_float == nil)
+        #expect(decoded.ns_nan == nil)
+        #expect(decoded.ns_inf == nil)
+        #expect(decoded.ns_bool == true)
+        #expect(decoded.ns_int == 7)
+        #expect(decoded.nil_opt == nil)
+        #expect(decoded.nan_opt == nil)
+        #expect(decoded.fallback_type == "custom-marker")
+        #expect(decoded.nested.percentB == nil)
+        #expect(decoded.nested.list == [.number(1.5), .null, .null, .string("ok")])
+        #expect(encoded.text.contains(#""ns_bool":true"#))
+        #expect(encoded.text.contains(#""ok":true"#))
+    }
 
-        let nested = try #require(parsed["nested"] as? [String: Any])
-        #expect(nested["percentB"] is NSNull)
-        let list = try #require(nested["list"] as? [Any])
-        try #require(list.count == 4)
-        #expect(list[0] as? Double == 1.5)
-        #expect(list[1] is NSNull)
-        #expect(list[2] is NSNull)
-        #expect(list[3] as? String == "ok")
+    @Test("SupportResistanceAnalyzer handles all-zero-volume candles without emitting NaN strengths")
+    func supportResistanceHandlesZeroVolumeWithoutNaN() async throws {
+        let base = SafetyFixtures.baseDate
+        let closes: [Double] = [
+            100, 104, 108, 105, 101, 100, 103, 108, 106, 102,
+            100, 105, 109, 107, 103, 100, 104, 108, 104, 101,
+            100, 105, 108, 106, 102
+        ]
+        let zeroVolumeCandles = closes.enumerated().map { i, c in
+            CandleData(
+                timestamp: base.addingTimeInterval(Double(i) * 86_400),
+                open: c,
+                high: c + 1.0,
+                low: c - 1.0,
+                close: c,
+                volume: 0.0
+            )
+        }
+
+        let analyzer = SupportResistanceAnalyzer()
+        let levels = await analyzer.findKeyLevels(data: zeroVolumeCandles, timeframe: .daily)
+        for level in levels {
+            #expect(level.price.isFinite)
+            #expect(level.strength.isFinite)
+            #expect(level.strength >= 0.0 && level.strength <= 1.0)
+        }
+        let formatted = levels.map(formatSupportResistance)
+        #expect(JSONSerialization.isValidJSONObject(formatted))
     }
 
     @Test("Bollinger Bands on flat and all-zero windows emit finite bandwidth and percentB with HOLD signal")
@@ -397,5 +498,13 @@ struct SafetyAndProtocolTests {
         let nilOptErr: String? = nil
         let nilOptEncoded = MCPSDKBridge.encodeToolResult(["error": nilOptErr as Any, "symbol": "BTC"])
         #expect(nilOptEncoded.isError == false)
+
+        let nestedNilOptErr: String?? = .some(nil)
+        let nestedNilOptEncoded = MCPSDKBridge.encodeToolResult(["error": nestedNilOptErr as Any, "symbol": "BTC"])
+        #expect(nestedNilOptEncoded.isError == false)
+
+        let nestedSomeOptErr: String?? = .some(.some("nested failure"))
+        let nestedSomeOptEncoded = MCPSDKBridge.encodeToolResult(["error": nestedSomeOptErr as Any])
+        #expect(nestedSomeOptEncoded.isError == true)
     }
 }

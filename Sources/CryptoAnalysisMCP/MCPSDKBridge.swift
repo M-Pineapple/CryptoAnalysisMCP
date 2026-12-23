@@ -132,12 +132,10 @@ final class MCPSDKBridge {
     /// Returns true when the tool handler dictionary carries a non-null `"error"` payload.
     static func isErrorPayload(_ result: [String: Any]) -> Bool {
         guard let raw = result["error"] else { return false }
-        let unwrapped: Any
-        if let opt = raw as? any OptionalBox {
+        var unwrapped: Any = raw
+        while let opt = unwrapped as? any OptionalBox {
             guard let inner = opt.boxedValue else { return false }
             unwrapped = inner
-        } else {
-            unwrapped = raw
         }
         return !(unwrapped is NSNull)
     }
@@ -174,9 +172,14 @@ final class MCPSDKBridge {
             return d.isFinite ? d : NSNull()
         }
         if type(of: value) == Int.self
-            || type(of: value) == Int64.self
+            || type(of: value) == Int8.self
+            || type(of: value) == Int16.self
             || type(of: value) == Int32.self
+            || type(of: value) == Int64.self
             || type(of: value) == UInt.self
+            || type(of: value) == UInt8.self
+            || type(of: value) == UInt16.self
+            || type(of: value) == UInt32.self
             || type(of: value) == UInt64.self
         {
             return value

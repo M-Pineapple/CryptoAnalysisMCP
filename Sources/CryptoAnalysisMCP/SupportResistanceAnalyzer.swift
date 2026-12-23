@@ -134,6 +134,11 @@ actor SupportResistanceAnalyzer {
             volumeProfile[bucketIndex, default: 0] += candle.volume
         }
 
+        let totalVolume = volumeProfile.values.reduce(0, +)
+        guard totalVolume > 0 else {
+            return []
+        }
+
         // Find high volume nodes (potential support/resistance)
         let sortedBuckets = volumeProfile.sorted { $0.value > $1.value }
         let topBuckets = Array(sortedBuckets.prefix(10)) // Top 10 volume nodes
@@ -150,7 +155,7 @@ actor SupportResistanceAnalyzer {
             if touches >= minTouches {
                 let level = SupportResistanceLevel(
                     price: price,
-                    strength: calculateVolumeStrength(volume: volume, totalVolume: volumeProfile.values.reduce(0, +)),
+                    strength: calculateVolumeStrength(volume: volume, totalVolume: totalVolume),
                     type: levelType,
                     touches: touches,
                     lastTouch: findLastTouch(price: price, data: data) ?? Date(),
@@ -353,8 +358,10 @@ actor SupportResistanceAnalyzer {
     }
     
     private func calculateVolumeStrength(volume: Double, totalVolume: Double) -> Double {
+        guard totalVolume > 0, volume.isFinite, totalVolume.isFinite else { return 0.0 }
         let volumeRatio = volume / totalVolume
-        return min(volumeRatio * 10, 1.0) // Scale up as volume nodes are typically small percentages
+        guard volumeRatio.isFinite else { return 0.0 }
+        return min(max(volumeRatio * 10, 0.0), 1.0) // Scale up as volume nodes are typically small percentages
     }
     
     private func isLevelActive(price: Double, currentPrice: Double) -> Bool {

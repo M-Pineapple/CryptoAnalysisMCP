@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 156" width="560" height="156" role="img" aria-labelledby="title desc">
+  <title id="title">CryptoAnalysisMCP Paprika Pulse</title>
+  <desc id="desc">Animated geometric paprika pepper and rising candlestick signal logo for CryptoAnalysisMCP on light backgrounds.</desc>
+  <defs>
+    <linearGradient id="tileBg" x1="8" y1="8" x2="148" y2="148" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F3F6FA"/>
+    </linearGradient>
+    <linearGradient id="pepperBody" x1="36" y1="36" x2="122" y2="132" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F43F5E"/>
+      <stop offset="52%" stop-color="#DC2626"/>
+      <stop offset="100%" stop-color="#991B1B"/>
+    </linearGradient>
+    <linearGradient id="stemGrad" x1="78" y1="16" x2="108" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="signalGrad" x1="30" y1="108" x2="112" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0284C7"/>
+      <stop offset="55%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <style>
+      @keyframes pulseRing {
+        0%, 100% { transform: scale(1); opacity: 0.55; }
+        55% { transform: scale(2.25); opacity: 0; }
+      }
+      @keyframes signalDraw {
+        0% { stroke-dashoffset: 165; opacity: 0.7; }
+        42% { stroke-dashoffset: 0; opacity: 1; }
+        84% { stroke-dashoffset: 0; opacity: 1; }
+        100% { stroke-dashoffset: -165; opacity: 0.6; }
+      }
+      @keyframes candleGlow {
+        0%, 100% { opacity: 0.88; }
+        50% { opacity: 1; }
+      }
+      .ring { transform-box: fill-box; transform-origin: center; animation: pulseRing 3.6s ease-out infinite; }
+      .signal { stroke-dasharray: 165; animation: signalDraw 5.8s ease-in-out infinite; }
+      .c1 { animation: candleGlow 4.2s ease-in-out infinite; }
+      .c2 { animation: candleGlow 4.2s ease-in-out 0.6s infinite; }
+      .c3 { animation: candleGlow 4.2s ease-in-out 1.2s infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .ring, .signal, .c1, .c2, .c3 { animation: none; }
+        .ring { opacity: 0.25; }
+        .signal { stroke-dasharray: none; stroke-dashoffset: 0; opacity: 1; }
+      }
+    </style>
+  </defs>
+
+  <!-- Rounded icon tile -->
+  <rect x="8" y="8" width="140" height="140" rx="30" fill="url(#tileBg)" stroke="#D0D7DE" stroke-width="1.5"/>
+
+  <!-- Subtle chart grid -->
+  <g stroke="#1F2328" stroke-opacity="0.06" stroke-width="1">
+    <line x1="24" y1="44" x2="132" y2="44"/>
+    <line x1="24" y1="78" x2="132" y2="78"/>
+    <line x1="24" y1="112" x2="132" y2="112"/>
+  </g>
+
+  <!-- Sculptural geometric paprika pepper -->
+  <path d="M 88 38 C 110 40, 124 58, 120 82 C 115 110, 90 129, 55 132 C 42 133, 33 128, 30 123 C 46 118, 60 107, 66 90 C 71 76, 63 58, 69 46 C 73 39, 80 37, 88 38 Z"
+        fill="url(#pepperBody)"/>
+  <path d="M 96 47 C 109 53, 114 67, 110 83 C 106 98, 95 110, 81 117"
+        fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Emerald calyx and breakout stem -->
+  <path d="M 79 40 C 83 27, 94 19, 108 19 C 103 27, 95 33, 91 41 Z" fill="url(#stemGrad)"/>
+  <path d="M 73 43 C 77 35, 89 34, 96 42 C 89 45, 79 45, 73 43 Z" fill="#047857"/>
+
+  <!-- Three ascending candlesticks (high-contrast light palette) -->
+  <g stroke-linecap="round">
+    <line class="c1" x1="40" y1="84" x2="40" y2="112" stroke="#0284C7" stroke-width="2"/>
+    <rect class="c1" x="35" y="92" width="10" height="14" rx="2.5" fill="#0284C7"/>
+
+    <line class="c2" x1="62" y1="70" x2="62" y2="100" stroke="#0D9488" stroke-width="2"/>
+    <rect class="c2" x="57" y="77" width="10" height="16" rx="2.5" fill="#0D9488"/>
+
+    <line class="c3" x1="84" y1="54" x2="84" y2="86" stroke="#059669" stroke-width="2"/>
+    <rect class="c3" x="79" y="61" width="10" height="17" rx="2.5" fill="#059669"/>
+  </g>
+
+  <!-- Signal line + live pulse -->
+  <path d="M 30 108 C 46 102, 54 90, 62 84 C 71 78, 76 70, 84 66 C 94 61, 102 55, 112 46"
+        fill="none" stroke="url(#signalGrad)" stroke-width="2.5" stroke-opacity="0.22" stroke-linecap="round"/>
+  <path class="signal" d="M 30 108 C 46 102, 54 90, 62 84 C 71 78, 76 70, 84 66 C 94 61, 102 55, 112 46"
+        fill="none" stroke="url(#signalGrad)" stroke-width="2.8" stroke-linecap="round"/>
+  <circle class="ring" cx="112" cy="46" r="5" fill="#059669"/>
+  <circle cx="112" cy="46" r="4" fill="#059669" stroke="#F3F6FA" stroke-width="1.5"/>
+
+  <!-- Wordmark (WCAG-AA contrast on white) -->
+  <text x="172" y="72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="34" font-weight="700" letter-spacing="-0.6" fill="#1F2328">CryptoAnalysis<tspan fill="#059669">MCP</tspan></text>
+  <text x="174" y="101" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#57606A">Technical indicators, chart patterns &amp; trading signals</text>
+
+  <!-- Three-provider strip -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">
+    <rect x="174" y="116" width="102" height="24" rx="6" fill="#F6F8FA" stroke="#D0D7DE"/>
+    <circle cx="187" cy="128" r="3.5" fill="#DC2626"/>
+    <text x="196" y="132" fill="#24292F">CoinPaprika</text>
+
+    <rect x="284" y="116" width="96" height="24" rx="6" fill="#F6F8FA" stroke="#D0D7DE"/>
+    <circle cx="297" cy="128" r="3.5" fill="#0284C7"/>
+    <text x="306" y="132" fill="#24292F">DexPaprika</text>
+
+    <rect x="388" y="116" width="76" height="24" rx="6" fill="#F6F8FA" stroke="#D0D7DE"/>
+    <circle cx="401" cy="128" r="3.5" fill="#059669"/>
+    <text x="410" y="132" fill="#24292F">Kraken</text>
+  </g>
+</svg>

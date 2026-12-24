@@ -1,5 +1,9 @@
 <div align="center">
-  <img src="https://github.com/user-attachments/assets/5d1aae51-4183-4cd5-a79c-163fc1e8c918">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
+    <img src="assets/logo-light.svg" alt="CryptoAnalysisMCP Paprika Pulse logo" width="560">
+  </picture>
 </div>
 
 # CryptoAnalysisMCP v1.3.4
@@ -359,6 +363,10 @@ swift test
 
 ```
 CryptoAnalysisMCP/
+├── assets/
+│   ├── logo-dark.svg                       # Animated Paprika Pulse README logo (dark mode)
+│   ├── logo-light.svg                      # Animated Paprika Pulse README logo (light mode)
+│   └── icon.svg                            # Standalone square Paprika Pulse icon
 ├── Sources/
 │   └── CryptoAnalysisMCP/
 │       ├── Main.swift                      # Entry point, CLI flags, core tool handlers

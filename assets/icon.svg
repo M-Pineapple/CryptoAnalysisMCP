@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 156" width="156" height="156" role="img" aria-labelledby="title desc">
+  <title id="title">CryptoAnalysisMCP Icon</title>
+  <desc id="desc">Square animated geometric paprika pepper and rising candlestick signal icon for CryptoAnalysisMCP.</desc>
+  <defs>
+    <linearGradient id="tileBg" x1="8" y1="8" x2="148" y2="148" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1C222B"/>
+      <stop offset="100%" stop-color="#0D1117"/>
+    </linearGradient>
+    <linearGradient id="pepperBody" x1="36" y1="36" x2="122" y2="132" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6B6B"/>
+      <stop offset="50%" stop-color="#E63946"/>
+      <stop offset="100%" stop-color="#991B1B"/>
+    </linearGradient>
+    <linearGradient id="stemGrad" x1="78" y1="16" x2="108" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="signalGrad" x1="30" y1="108" x2="112" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <style>
+      @keyframes pulseRing {
+        0%, 100% { transform: scale(1); opacity: 0.6; }
+        55% { transform: scale(2.25); opacity: 0; }
+      }
+      @keyframes signalDraw {
+        0% { stroke-dashoffset: 165; opacity: 0.7; }
+        42% { stroke-dashoffset: 0; opacity: 1; }
+        84% { stroke-dashoffset: 0; opacity: 1; }
+        100% { stroke-dashoffset: -165; opacity: 0.6; }
+      }
+      @keyframes candleGlow {
+        0%, 100% { opacity: 0.85; }
+        50% { opacity: 1; }
+      }
+      .ring { transform-box: fill-box; transform-origin: center; animation: pulseRing 3.6s ease-out infinite; }
+      .signal { stroke-dasharray: 165; animation: signalDraw 5.8s ease-in-out infinite; }
+      .c1 { animation: candleGlow 4.2s ease-in-out infinite; }
+      .c2 { animation: candleGlow 4.2s ease-in-out 0.6s infinite; }
+      .c3 { animation: candleGlow 4.2s ease-in-out 1.2s infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .ring, .signal, .c1, .c2, .c3 { animation: none; }
+        .ring { opacity: 0.25; }
+        .signal { stroke-dasharray: none; stroke-dashoffset: 0; opacity: 1; }
+      }
+    </style>
+  </defs>
+
+  <rect x="8" y="8" width="140" height="140" rx="30" fill="url(#tileBg)" stroke="#30363D" stroke-width="1.5"/>
+
+  <g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1">
+    <line x1="24" y1="44" x2="132" y2="44"/>
+    <line x1="24" y1="78" x2="132" y2="78"/>
+    <line x1="24" y1="112" x2="132" y2="112"/>
+  </g>
+
+  <path d="M 88 38 C 110 40, 124 58, 120 82 C 115 110, 90 129, 55 132 C 42 133, 33 128, 30 123 C 46 118, 60 107, 66 90 C 71 76, 63 58, 69 46 C 73 39, 80 37, 88 38 Z"
+        fill="url(#pepperBody)"/>
+  <path d="M 96 47 C 109 53, 114 67, 110 83 C 106 98, 95 110, 81 117"
+        fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="3" stroke-linecap="round"/>
+
+  <path d="M 79 40 C 83 27, 94 19, 108 19 C 103 27, 95 33, 91 41 Z" fill="url(#stemGrad)"/>
+  <path d="M 73 43 C 77 35, 89 34, 96 42 C 89 45, 79 45, 73 43 Z" fill="#059669"/>
+
+  <g stroke-linecap="round">
+    <line class="c1" x1="40" y1="84" x2="40" y2="112" stroke="#38BDF8" stroke-width="2"/>
+    <rect class="c1" x="35" y="92" width="10" height="14" rx="2.5" fill="#38BDF8"/>
+
+    <line class="c2" x1="62" y1="70" x2="62" y2="100" stroke="#2DD4BF" stroke-width="2"/>
+    <rect class="c2" x="57" y="77" width="10" height="16" rx="2.5" fill="#2DD4BF"/>
+
+    <line class="c3" x1="84" y1="54" x2="84" y2="86" stroke="#34D399" stroke-width="2"/>
+    <rect class="c3" x="79" y="61" width="10" height="17" rx="2.5" fill="#34D399"/>
+  </g>
+
+  <path d="M 30 108 C 46 102, 54 90, 62 84 C 71 78, 76 70, 84 66 C 94 61, 102 55, 112 46"
+        fill="none" stroke="url(#signalGrad)" stroke-width="2.5" stroke-opacity="0.25" stroke-linecap="round"/>
+  <path class="signal" d="M 30 108 C 46 102, 54 90, 62 84 C 71 78, 76 70, 84 66 C 94 61, 102 55, 112 46"
+        fill="none" stroke="url(#signalGrad)" stroke-width="2.8" stroke-linecap="round"/>
+  <circle class="ring" cx="112" cy="46" r="5" fill="#34D399"/>
+  <circle cx="112" cy="46" r="4" fill="#34D399" stroke="#0D1117" stroke-width="1.5"/>
+</svg>

@@ -120,7 +120,7 @@ Follow [@m_pineapple__](https://x.com/m_pineapple__) for updates.
 - **Three-provider fallback chain**: CoinPaprika primary, DexPaprika for DEX tokens and pool analytics, and Kraken public REST for zero-key OHLCV and ticker fallback.
 - **Provider attribution**: Responses include `data_provider` (and `price_provider` or `data_providers`) showing which upstream source supplied the figures.
 - **Real-time price data**: Spot prices, 24h volume, market cap, rank, percentage changes, and ATH metadata (fields vary by answering provider).
-- **Dynamic symbol resolution**: Static mappings for major assets plus dynamic CoinPaprika/DexPaprika search and Kraken pair normalisation (`BTC` -> `XBTUSD`, `DOGE` -> `XDGUSD`, `MATIC` -> `POLUSD`, `RNDR` -> `RENDERUSD`).
+- **Dynamic symbol resolution**: Static mappings for major assets plus dynamic CoinPaprika/DexPaprika search and Kraken pair normalisation (`BTC` -> `XBTUSD`, `DOGE` -> `XDGUSD`, `MATIC` -> `POLUSD`, `RNDR` -> `RENDERUSD`, `XNO` -> `NANOUSD`).
 
 **Technical analysis**
 - **Technical indicators**: RSI, MACD, SMA, EMA, Bollinger Bands, Stochastic, Williams %R, and OBV.
@@ -173,7 +173,7 @@ CryptoAnalysisMCP chains three providers through `FallbackDataProvider`:
 |---|---|---|---|
 | **CoinPaprika** | 1st (primary) | Optional (`COINPAPRIKA_API_KEY`) | Live tickers (price, market cap, rank, multi-period changes, ATH). Free plan `/v1/coins/{id}/ohlcv/historical` only goes back about 1 day and returns HTTP 402 for longer windows. Paid keys switch automatically to `api-pro.coinpaprika.com` with bare `Authorization` header for longer CoinPaprika OHLCV history. |
 | **DexPaprika** | 2nd (DEX fallback + 9 DEX tools) | No | Price fallback for 7+ million DEX tokens across 23+ chains, plus all DEX pool analytics and per-pool OHLCV (`get_pool_ohlcv`). Does not expose per-symbol OHLCV, so historical analysis falls through locally to Kraken with no extra network call. |
-| **Kraken** | 3rd (public exchange fallback) | No | Zero-key public REST `/0/public/OHLC` (up to 720 candles per request) and `/0/public/Ticker` for Kraken-listed USD spot pairs (`BTC` -> `XBTUSD`, `DOGE` -> `XDGUSD`, `MATIC` -> `POLUSD`, `RNDR` -> `RENDERUSD`, plus standard `<SYMBOL>USD` pairs like `ETHUSD`, `SOLUSD`, `ADAUSD`, `LINKUSD`, `XRPUSD`). |
+| **Kraken** | 3rd (public exchange fallback) | No | Zero-key public REST `/0/public/OHLC` (up to 720 candles per request) and `/0/public/Ticker` for Kraken-listed USD spot pairs (`BTC` -> `XBTUSD`, `DOGE` -> `XDGUSD`, `MATIC` -> `POLUSD`, `RNDR` -> `RENDERUSD`, `XNO` -> `NANOUSD`, plus standard `<SYMBOL>USD` pairs like `ETHUSD`, `SOLUSD`, `ADAUSD`, `LINKUSD`, `XRPUSD`). |
 
 > Note on CoinPaprika's free plan: CoinPaprika's `/v1/tickers/{id}/historical?interval=1d` endpoint does cover 1 year on the free plan, returning close price and volume without highs and lows. Because technical indicators like Bollinger Bands, Stochastic, Williams %R, chart patterns, and support/resistance require full OHLCV candles (including highs and lows), CryptoAnalysisMCP uses Kraken's zero-key public OHLC feed as its automatic exchange fallback.
 

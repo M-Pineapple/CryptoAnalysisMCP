@@ -251,8 +251,8 @@ struct ExchangeFallbackTests {
     // MARK: - Kraken Pair Normalisation & Helpers
 
     @Test("Normalises common symbols, suffixes, and Kraken overrides", arguments: zip(
-        ["BTC", "btc", "XBT", "ETH", "SOL", "DOGE", "XDG", "MATIC", "POL", "RNDR", "RENDER", "BTC/USD", "ETH-USD", "SOL_USD", "DOGE/USDT", "  eth-usdt  "],
-        ["XBTUSD", "XBTUSD", "XBTUSD", "ETHUSD", "SOLUSD", "XDGUSD", "XDGUSD", "POLUSD", "POLUSD", "RENDERUSD", "RENDERUSD", "XBTUSD", "ETHUSD", "SOLUSD", "XDGUSD", "ETHUSD"]
+        ["BTC", "btc", "XBT", "ETH", "SOL", "DOGE", "XDG", "MATIC", "POL", "RNDR", "RENDER", "XNO", "xno", "NANO", "XNO/USD", "BTC/USD", "ETH-USD", "SOL_USD", "DOGE/USDT", "  eth-usdt  "],
+        ["XBTUSD", "XBTUSD", "XBTUSD", "ETHUSD", "SOLUSD", "XDGUSD", "XDGUSD", "POLUSD", "POLUSD", "RENDERUSD", "RENDERUSD", "NANOUSD", "NANOUSD", "NANOUSD", "NANOUSD", "XBTUSD", "ETHUSD", "SOLUSD", "XDGUSD", "ETHUSD"]
     ))
     func normalizePairMapsCommonSymbols(input: String, expected: String) throws {
         let actual = try KrakenDataProvider.normalizePair(input)
@@ -524,6 +524,24 @@ struct ExchangeFallbackTests {
         let req = try #require(ExchangeMockURLProtocol.capturedRequests().first)
         #expect(req.url?.host == "api.coinpaprika.com")
         #expect(req.value(forHTTPHeaderField: "Authorization") == nil)
+    }
+
+    @Test("CoinPaprika resolves Nano (XNO and its old ticker NANO) from the static map", arguments: ["XNO", "xno", "NANO"])
+    func coinPaprikaResolvesNanoStatically(input: String) async throws {
+        defer { ExchangeMockURLProtocol.reset() }
+        ExchangeMockURLProtocol.configure { _ in
+            (200, ExchangeFixtures.coinPaprikaOHLCVJSON)
+        }
+
+        let coinPaprika = CryptoDataProvider(session: ExchangeMockURLProtocol.makeSession(), apiKey: nil)
+        _ = try await coinPaprika.getHistoricalData(symbol: input, timeframe: .daily, periods: 2)
+
+        // Straight to the xno-nano coin id, with no dynamic /search lookup first.
+        let paths = ExchangeMockURLProtocol.capturedRequests().compactMap { $0.url?.path }
+        #expect(!paths.isEmpty)
+        #expect(paths.allSatisfy { !$0.contains("/search") })
+        #expect(paths.contains { $0.contains("/coins/xno-nano/") })
+        #expect(await coinPaprika.getAvailableSymbols().contains("XNO"))
     }
 
     @Test("FallbackDataProvider falls through CoinPaprika HTTP 200 empty candles to Kraken")

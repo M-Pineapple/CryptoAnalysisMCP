@@ -5,7 +5,7 @@ import Logging
 @main
 struct CryptoAnalysisMCP: AsyncParsableCommand {
     /// Single source of truth for the server version.
-    static let serverVersion = "1.3.4"
+    static let serverVersion = "1.3.5"
 
     static let configuration = CommandConfiguration(
         commandName: "crypto-analysis-mcp",

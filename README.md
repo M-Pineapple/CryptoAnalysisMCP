@@ -6,7 +6,7 @@
   </picture>
 </div>
 
-# CryptoAnalysisMCP v1.3.4
+# CryptoAnalysisMCP v1.3.5
 
 [![Release](https://img.shields.io/github/v/release/M-Pineapple/CryptoAnalysisMCP)](https://github.com/M-Pineapple/CryptoAnalysisMCP/releases/latest)
 [![M-Pineapple/CryptoAnalysisMCP MCP server](https://glama.ai/mcp/servers/M-Pineapple/CryptoAnalysisMCP/badges/score.svg)](https://glama.ai/mcp/servers/M-Pineapple/CryptoAnalysisMCP)
@@ -88,6 +88,11 @@ CryptoAnalysisMCP is provided **for informational and educational purposes only*
 **By using CryptoAnalysisMCP you acknowledge and accept these terms.** See [DISCLAIMER.md](DISCLAIMER.md) for the full text.
 
 ## What's new in v1.3
+
+### Batch watchlist scanning and Nano (`XNO`) mappings (v1.3.5)
+- Added `scan_watchlist` (17th tool across both transports) to scan up to 20 symbols in a single bounded-concurrency call, returning compact structured rows plus a Markdown summary table (price, 24h change, RSI(14), trend, nearest support/resistance) with inline per-symbol error reporting (#25).
+- Added Nano (`XNO` / `NANO`) static mappings in `CryptoDataProvider` (`xno-nano`) and Kraken pair override (`XNO` -> `NANOUSD`) in `KrakenDataProvider` (#32, #33).
+- Added animated Paprika Pulse SVG logos for light and dark themes (#31) and isolated `AuthPathTests` so the full test suite passes offline on both Linux and macOS.
 
 ### Exchange fallback, safety guards, and protocol fixes (v1.3.4)
 - Added `KrakenDataProvider`, a zero-key public exchange provider appended to `FallbackDataProvider` (`CoinPaprika -> DexPaprika -> Kraken`).

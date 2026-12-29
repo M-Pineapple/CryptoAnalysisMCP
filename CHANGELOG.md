@@ -5,6 +5,21 @@ All notable changes to CryptoAnalysisMCP will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.5] - 2026-12-29
+
+### Added
+- Batch watchlist scanning tool (`scan_watchlist`, expanding the tool surface to 17 tools across both `mcp-swift-sdk` and `--use-legacy` transports) taking 1–20 symbols and a timeframe (`4h`, `daily`, `weekly`, `monthly`) and returning compact structured rows plus a Markdown summary table with price, 24h change, RSI(14), trend direction, nearest support/resistance, and provider attribution (#25).
+- Bounded sliding-window task-group concurrency (`maxConcurrency = 3`, sequential price → historical per symbol) with case-insensitive order-preserving deduplication, inline `ok` / `partial` / `error` status reporting per symbol without failing the batch, and short-circuiting of redundant historical lookups on invalid symbols (#25).
+- Nano (`XNO` / `NANO`) static symbol mappings in `CryptoDataProvider` (`xno-nano`) and Kraken pair override (`XNO` → `NANOUSD`) in `KrakenDataProvider`, with unit tests in `ExchangeFallbackTests`. Thanks to [@dhyabi2](https://github.com/dhyabi2) (#32, #33).
+- Comprehensive `WatchlistScannerTests` suite covering validation, bounded concurrency, inline error isolation, mixed provider attribution, payload compactness (~333× smaller than 10 `get_full_analysis` calls), and Markdown table formatting, plus 17-tool parity and empty-watchlist stdio checks in `StdioIntegrationTests`.
+
+### Fixed
+- Added `#if canImport(FoundationNetworking)` and isolated `CapturingURLProtocol` onto an ephemeral `URLSession` in `AuthPathTests` so the full test suite compiles and passes offline on both Linux and macOS.
+
+### Documentation
+- Added animated Paprika Pulse SVG logo in light and dark modes (`assets/logo-light.svg`, `assets/logo-dark.svg`, `assets/icon.svg`) (#31).
+- Documented `scan_watchlist`, the 17-tool surface, and the `XNO` → `NANOUSD` Kraken pair override in `README.md`.
+
 ## [1.3.4] - 2026-12-23
 
 ### Added

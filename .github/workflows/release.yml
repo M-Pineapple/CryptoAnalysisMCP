@@ -51,13 +51,21 @@ jobs:
       - name: Show Swift version
         run: swift --version
 
-      - name: Build universal release binary (arm64 + x86_64)
-        run: swift build -c release --arch arm64 --arch x86_64
+      - name: Build arm64 and x86_64 release slices and combine with lipo
+        run: |
+          set -euo pipefail
+          swift build -c release --arch arm64
+          swift build -c release --arch x86_64
+          ARM64_BIN="$(swift build -c release --arch arm64 --show-bin-path)/CryptoAnalysisMCP"
+          X86_64_BIN="$(swift build -c release --arch x86_64 --show-bin-path)/CryptoAnalysisMCP"
+          mkdir -p dist
+          lipo -create "$ARM64_BIN" "$X86_64_BIN" -output dist/CryptoAnalysisMCP
+          chmod +x dist/CryptoAnalysisMCP
 
       - name: Verify universal binary
         run: |
           set -euo pipefail
-          BIN=".build/apple/Products/Release/CryptoAnalysisMCP"
+          BIN="dist/CryptoAnalysisMCP"
           ARCHS="$(lipo -archs "$BIN")"
           echo "Architectures: $ARCHS"
           echo "$ARCHS" | grep -qw arm64
@@ -68,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           ARCHIVE="CryptoAnalysisMCP-${RELEASE_TAG}-macos-universal.tar.gz"
-          COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" -C .build/apple/Products/Release CryptoAnalysisMCP
+          COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" -C dist CryptoAnalysisMCP
           SHA256="$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
           echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
           echo "SHA256=$SHA256" >> "$GITHUB_ENV"

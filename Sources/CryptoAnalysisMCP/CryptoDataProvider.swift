@@ -77,7 +77,9 @@ actor CryptoDataProvider: DataProvider {
         "SUI": "sui-sui",
         "APT": "apt-aptos",
         "ARB": "arb-arbitrum",
-        "OP": "op-optimism"
+        "OP": "op-optimism",
+        "XNO": "xno-nano",
+        "NANO": "xno-nano"
     ]
     
     // Cache for dynamically resolved coin IDs

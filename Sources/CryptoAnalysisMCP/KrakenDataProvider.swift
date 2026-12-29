@@ -29,7 +29,9 @@ actor KrakenDataProvider: DataProvider {
         "MATIC": "POLUSD",
         "POL": "POLUSD",
         "RNDR": "RENDERUSD",
-        "RENDER": "RENDERUSD"
+        "RENDER": "RENDERUSD",
+        // Kraken still lists Nano under its old ticker (XNOUSD is unknown).
+        "XNO": "NANOUSD"
     ]
 
     init(

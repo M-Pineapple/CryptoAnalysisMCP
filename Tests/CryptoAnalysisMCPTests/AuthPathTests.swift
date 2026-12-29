@@ -8,11 +8,14 @@
 //     the 301 redirect (which strips Authorization on URLSession) is
 //     avoided.
 //
-// The stub is a `URLProtocol` registered globally so that
-// `URLSession.shared` requests are captured without the actor knowing.
+// The stub is a `URLProtocol` attached to an isolated ephemeral `URLSession`
+// so requests are captured offline on both macOS and Linux.
 
 import Testing
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import CryptoAnalysisMCP
 
 // MARK: - URLProtocol stub
@@ -44,6 +47,12 @@ final class CapturingURLProtocol: URLProtocol, @unchecked Sendable {
         captured = []
         stubBody = Data("{}".utf8)
         stubStatus = 200
+    }
+
+    static func makeSession() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [CapturingURLProtocol.self]
+        return URLSession(configuration: config)
     }
 }
 
@@ -95,7 +104,6 @@ private enum Fixture {
 struct AuthPathTests {
 
     init() {
-        URLProtocol.registerClass(CapturingURLProtocol.self)
         CapturingURLProtocol.reset()
     }
 
@@ -106,7 +114,7 @@ struct AuthPathTests {
         CapturingURLProtocol.stubBody = Fixture.btcTickerJSON
         CapturingURLProtocol.stubStatus = 200
 
-        let provider = CryptoDataProvider()
+        let provider = CryptoDataProvider(session: CapturingURLProtocol.makeSession())
         // BTC is in the static symbol mapping, so this is a single-hop
         // call to /tickers/btc-bitcoin — no search round-trip needed.
         let price = try await provider.getCurrentPrice(symbol: "BTC")
@@ -136,7 +144,7 @@ struct AuthPathTests {
         CapturingURLProtocol.stubBody = Fixture.btcTickerJSON
         CapturingURLProtocol.stubStatus = 200
 
-        let provider = CryptoDataProvider()
+        let provider = CryptoDataProvider(session: CapturingURLProtocol.makeSession())
         _ = try await provider.getCurrentPrice(symbol: "BTC")
 
         let captured = CapturingURLProtocol.captured
@@ -166,7 +174,7 @@ struct AuthPathTests {
         CapturingURLProtocol.stubBody = Fixture.zzzSearchJSON
         CapturingURLProtocol.stubStatus = 200
 
-        let provider = CryptoDataProvider()
+        let provider = CryptoDataProvider(session: CapturingURLProtocol.makeSession())
         _ = try await provider.searchCrypto(query: "ZZZ")
 
         let captured = CapturingURLProtocol.captured

@@ -5,7 +5,7 @@ import Logging
 @main
 struct CryptoAnalysisMCP: AsyncParsableCommand {
     /// Single source of truth for the server version.
-    static let serverVersion = "1.3.4"
+    static let serverVersion = "1.3.5"
 
     static let configuration = CommandConfiguration(
         commandName: "crypto-analysis-mcp",
@@ -234,6 +234,28 @@ struct CryptoAnalysisMCP: AsyncParsableCommand {
         ) { arguments in
             await handler.getFullAnalysis(arguments: arguments)
         })
+
+        // Batch watchlist scan tool
+        await server.register(MCPTool(
+            name: "scan_watchlist",
+            description: "Scan a watchlist of up to 20 cryptocurrency symbols in a single call, returning a compact structured table with price, 24h change, RSI(14), trend direction, and nearest support/resistance",
+            inputSchema: createToolSchema(
+                properties: [
+                    "symbols": createProperty(
+                        type: "array",
+                        description: "Array of cryptocurrency symbols to scan (1 to 20 symbols, e.g., [\"BTC\", \"ETH\", \"SOL\"])",
+                        items: ["type": "string"]
+                    ),
+                    "timeframe": createProperty(
+                        type: "string",
+                        description: "Timeframe: 4h, daily, weekly, monthly (default: daily)"
+                    )
+                ],
+                required: ["symbols"]
+            )
+        ) { arguments in
+            await handler.scanWatchlist(arguments: arguments)
+        })
     }
 }
 
@@ -245,6 +267,7 @@ actor CryptoAnalysisHandler {
     private let technicalAnalyzer = TechnicalAnalyzer()
     private let patternRecognizer = ChartPatternRecognizer()
     private let supportResistanceAnalyzer = SupportResistanceAnalyzer()
+    private let watchlistMaxConcurrency: Int
     let logger = Logger(label: "CryptoAnalysisHandler")
 
     // Cache for performance
@@ -259,15 +282,18 @@ actor CryptoAnalysisHandler {
             dex,
             KrakenDataProvider()
         ])
+        self.watchlistMaxConcurrency = WatchlistScanner.defaultMaxConcurrency
     }
 
     /// Testable initializer allowing injected mock providers and DEX provider.
     init(
         providers: [any DataProvider],
-        dexProvider: DexPaprikaDataProvider = DexPaprikaDataProvider()
+        dexProvider: DexPaprikaDataProvider = DexPaprikaDataProvider(),
+        watchlistMaxConcurrency: Int = WatchlistScanner.defaultMaxConcurrency
     ) {
         self.dexProvider = dexProvider
         self.fallbackProvider = FallbackDataProvider(providers)
+        self.watchlistMaxConcurrency = max(1, watchlistMaxConcurrency)
     }
 
     /// Direct DEX accessor for v1.1 DexPaprika-specific tools that need
@@ -571,7 +597,35 @@ actor CryptoAnalysisHandler {
             return ["error": error.localizedDescription]
         }
     }
-    
+
+    nonisolated func scanWatchlist(arguments: sending [String: Any]) async -> sending [String: Any] {
+        let symbols: [String]
+        switch WatchlistScanner.parseSymbols(from: arguments) {
+        case .success(let parsed):
+            symbols = parsed
+        case .failure(let error):
+            return ["error": error.message]
+        }
+
+        let timeframe = parseTimeframe(arguments["timeframe"] as? String)
+        logger.info("Scanning watchlist of \(symbols.count) symbol(s) on \(timeframe.rawValue) timeframe")
+
+        let result = await WatchlistScanner.scan(
+            symbols: symbols,
+            timeframe: timeframe,
+            fallbackProvider: fallbackProvider,
+            technicalAnalyzer: technicalAnalyzer,
+            supportResistanceAnalyzer: supportResistanceAnalyzer,
+            maxConcurrency: watchlistMaxConcurrency
+        )
+
+        logger.info(
+            "Completed watchlist scan: \(result.succeededCount) ok, \(result.partialCount) partial, \(result.failedCount) failed"
+        )
+
+        return WatchlistScanner.formatJSON(result)
+    }
+
     // MARK: - Helper Methods
     
     /// JSON body for `getTradingSignals`, built off the actor so Linux Swift 6

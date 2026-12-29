@@ -1,0 +1,84 @@
+name: Release macOS Universal Binary
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and attach (e.g. v1.3.5)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-macos-universal:
+    name: Build and attach macOS universal binary
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - name: Validate release tag
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
+            echo "Invalid release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          echo "Building macOS universal binary for $RELEASE_TAG"
+
+      - name: Check out release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Build universal release binary (arm64 + x86_64)
+        run: swift build -c release --arch arm64 --arch x86_64
+
+      - name: Verify universal binary
+        run: |
+          set -euo pipefail
+          BIN=".build/apple/Products/Release/CryptoAnalysisMCP"
+          ARCHS="$(lipo -archs "$BIN")"
+          echo "Architectures: $ARCHS"
+          echo "$ARCHS" | grep -qw arm64
+          echo "$ARCHS" | grep -qw x86_64
+          echo "Binary version: $("$BIN" --version)"
+
+      - name: Package archive and compute SHA-256
+        run: |
+          set -euo pipefail
+          ARCHIVE="CryptoAnalysisMCP-${RELEASE_TAG}-macos-universal.tar.gz"
+          COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" -C .build/apple/Products/Release CryptoAnalysisMCP
+          SHA256="$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
+          echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
+          echo "SHA256=$SHA256" >> "$GITHUB_ENV"
+          echo "Built $ARCHIVE (sha256: $SHA256)"
+
+      - name: Upload asset to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" "$ARCHIVE" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Write summary
+        run: |
+          {
+            echo "### macOS Universal Binary Uploaded"
+            echo ""
+            echo "- **Tag:** \`$RELEASE_TAG\`"
+            echo "- **Archive:** \`$ARCHIVE\`"
+            echo "- **SHA-256:** \`$SHA256\`"
+          } >> "$GITHUB_STEP_SUMMARY"

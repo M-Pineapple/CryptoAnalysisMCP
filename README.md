@@ -128,6 +128,7 @@ Follow [@m_pineapple__](https://x.com/m_pineapple__) for updates.
 - **Support and resistance levels**: Automatic key price levels, strength scores, touch counts, and nearest levels.
 - **Trading signals**: Risk-adjusted `conservative`, `moderate`, and `aggressive` buy/sell/hold outputs with heuristic stop-loss and take-profit levels.
 - **Multi-timeframe analysis**: Combines `4h`, `daily`, and `weekly` views in one tool call.
+- **Batch watchlist scanning**: `scan_watchlist` scans up to 20 symbols in a single bounded-concurrency call and returns a compact structured table (price, 24h change, RSI, trend, nearest support/resistance) with inline per-symbol errors.
 
 **DEX and liquidity analytics**
 - **Universal DEX coverage**: 7+ million tokens across 23+ blockchains via DexPaprika with no API key.
@@ -137,9 +138,9 @@ Follow [@m_pineapple__](https://x.com/m_pineapple__) for updates.
 
 ## All MCP tools
 
-All 16 tools registered by both the default `mcp-swift-sdk` transport and `--use-legacy`:
+All 17 tools registered by both the default `mcp-swift-sdk` transport and `--use-legacy`:
 
-### Price and technical analysis (7 tools)
+### Price and technical analysis (8 tools)
 
 | Tool | Parameters | Purpose |
 |---|---|---|
@@ -150,6 +151,7 @@ All 16 tools registered by both the default `mcp-swift-sdk` transport and `--use
 | `get_trading_signals` | `symbol` (required), `risk_level` (`conservative`, `moderate`, `aggressive`, default `moderate`), `timeframe` (default `daily`) | Generate combined buy/sell/hold signal, reasoning, and stop-loss/take-profit levels. |
 | `get_support_resistance` | `symbol` (required), `timeframe` (default `daily`) | Identify active support and resistance levels and nearest bounds to current price. |
 | `get_full_analysis` | `symbol` (required), `timeframe` (default `daily`), `risk_level` (default `moderate`) | Run indicators, patterns, support/resistance, signal, summary, and recommendations in one call (2-minute cache). |
+| `scan_watchlist` | `symbols` (required array, 1–20 symbols), `timeframe` (default `daily`) | Scan up to 20 symbols in one bounded-concurrency call, returning compact rows and a Markdown table (price, 24h %, RSI(14), trend, nearest support/resistance) with inline per-symbol errors. |
 
 ### DEX and liquidity analytics (9 tools, via DexPaprika)
 
@@ -179,7 +181,7 @@ CryptoAnalysisMCP chains three providers through `FallbackDataProvider`:
 
 ## Timeframes
 
-**Technical analysis tools (`get_technical_indicators`, `detect_chart_patterns`, `get_trading_signals`, `get_support_resistance`, `get_full_analysis`):**
+**Technical analysis tools (`get_technical_indicators`, `detect_chart_patterns`, `get_trading_signals`, `get_support_resistance`, `get_full_analysis`, `scan_watchlist`):**
 - `4h` (4-hour candles)
 - `daily` (daily candles, default)
 - `weekly` (weekly candles)
@@ -286,7 +288,7 @@ A legacy in-tree `SimpleMCP` transport is retained for one release as an opt-out
 - **`--use-sdk`:** accepted as a no-op for v1.2.x backward compatibility, emitting a deprecation warning to stderr. Removed in v1.4.
 - **`--debug`:** enables info-level diagnostic logging to stderr (stdout stays strictly JSON-RPC).
 
-Both transports expose the same 16 tools with byte-equivalent input schemas, verified by `StdioIntegrationTests.schemaParityAcrossTransports`. Wire-format differences:
+Both transports expose the same 17 tools with byte-equivalent input schemas, verified by `StdioIntegrationTests.schemaParityAcrossTransports`. Wire-format differences:
 
 - The SDK serialises JSON with sorted keys.
 - The SDK emits `"description": null` for tools without a description, while the legacy path omits the key.

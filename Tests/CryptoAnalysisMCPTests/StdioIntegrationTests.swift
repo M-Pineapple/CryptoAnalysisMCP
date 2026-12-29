@@ -10,7 +10,7 @@
 // suites cover the HTTP layer but never the wire-format MCP plumbing.
 //
 // The legacy `SimpleMCP` path is also covered for parity — both
-// transports must agree on the 16-tool surface even though the
+// transports must agree on the 17-tool surface even though the
 // specific JSON wire format may differ (key ordering, etc.).
 //
 // Tests are `.serialized` because all subprocesses share the same
@@ -180,10 +180,10 @@ private actor ResponseCollector {
 
 // MARK: - Expected Tool Surface
 
-/// The 16-tool surface as of v1.2.1. Both transports must expose
+/// The 17-tool surface. Both transports must expose
 /// exactly this set — order doesn't matter, but the names do.
 private let expectedTools: Set<String> = [
-    // Crypto analysis (CoinPaprika-backed)
+    // Crypto analysis (CoinPaprika / Kraken fallback)
     "get_crypto_price",
     "get_technical_indicators",
     "detect_chart_patterns",
@@ -191,6 +191,7 @@ private let expectedTools: Set<String> = [
     "get_trading_signals",
     "get_support_resistance",
     "get_full_analysis",
+    "scan_watchlist",
     // DexPaprika tools
     "get_token_liquidity",
     "search_tokens_by_network",
@@ -221,6 +222,10 @@ private enum JSONRPCRequest {
     static let missingSymbolPriceCall = """
     {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_crypto_price","arguments":{}}}
     """
+
+    static let emptyWatchlistCall = """
+    {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"scan_watchlist","arguments":{"symbols":[]}}}
+    """
 }
 
 // MARK: - Helpers
@@ -249,8 +254,8 @@ struct StdioIntegrationTests {
 
     // MARK: - Test 1: legacy transport
 
-    @Test("Legacy SimpleMCP transport lists all 16 tools")
-    func legacyTransportListsAllSixteenTools() async throws {
+    @Test("Legacy SimpleMCP transport lists all 17 tools")
+    func legacyTransportListsAllTools() async throws {
         let responses = try await runMCP(
             args: ["--use-legacy"],
             requests: [JSONRPCRequest.initialize, JSONRPCRequest.toolsList]
@@ -274,13 +279,13 @@ struct StdioIntegrationTests {
             names == expectedTools,
             "Legacy tool surface mismatch.\n  expected: \(expectedTools.sorted())\n  got: \(names.sorted())\n  missing: \(expectedTools.subtracting(names).sorted())\n  extra: \(names.subtracting(expectedTools).sorted())"
         )
-        #expect(names.count == 16, "Expected exactly 16 tools, got \(names.count)")
+        #expect(names.count == 17, "Expected exactly 17 tools, got \(names.count)")
     }
 
     // MARK: - Test 2: SDK transport
 
-    @Test("SDK transport (default) lists all 16 tools")
-    func sdkTransportListsAllSixteenTools() async throws {
+    @Test("SDK transport (default) lists all 17 tools")
+    func sdkTransportListsAllTools() async throws {
         let responses = try await runMCP(
             args: [],
             requests: [JSONRPCRequest.initialize, JSONRPCRequest.toolsList]
@@ -301,7 +306,7 @@ struct StdioIntegrationTests {
             names == expectedTools,
             "SDK tool surface mismatch.\n  expected: \(expectedTools.sorted())\n  got: \(names.sorted())\n  missing: \(expectedTools.subtracting(names).sorted())\n  extra: \(names.subtracting(expectedTools).sorted())"
         )
-        #expect(names.count == 16, "Expected exactly 16 tools, got \(names.count)")
+        #expect(names.count == 17, "Expected exactly 17 tools, got \(names.count)")
     }
 
     // MARK: - Test 3: SDK transport tools/call
@@ -407,6 +412,30 @@ struct StdioIntegrationTests {
             let textData = try #require(text.data(using: .utf8))
             let payload = try #require(try JSONSerialization.jsonObject(with: textData) as? [String: Any])
             #expect(payload["error"] as? String == "Symbol is required")
+        }
+    }
+
+    @Test("SDK and legacy transports reject empty scan_watchlist symbols with isError: true")
+    func scanWatchlistRejectsEmptySymbolsOverStdio() async throws {
+        for args in [[], ["--use-legacy"]] {
+            let responses = try await runMCP(
+                args: args,
+                requests: [
+                    JSONRPCRequest.initialize,
+                    JSONRPCRequest.emptyWatchlistCall
+                ]
+            )
+            try #require(responses.count >= 2, "Expected >=2 responses for args \(args), got \(responses.count)")
+
+            let callResp = try #require(response(id: 5, in: responses), "No scan_watchlist response for args \(args)")
+            let result = try #require(callResp["result"] as? [String: Any], "scan_watchlist missing result")
+            #expect(result["isError"] as? Bool == true, "Expected isError == true for args \(args), got \(result)")
+
+            let content = try #require(result["content"] as? [[String: Any]])
+            let text = try #require(content.first?["text"] as? String)
+            let textData = try #require(text.data(using: .utf8))
+            let payload = try #require(try JSONSerialization.jsonObject(with: textData) as? [String: Any])
+            #expect(payload["error"] as? String == "At least one non-empty symbol is required")
         }
     }
 }

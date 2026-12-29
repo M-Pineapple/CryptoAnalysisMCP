@@ -4,7 +4,7 @@ import MCP
 
 // MARK: - SDK Bridge
 //
-// Default transport as of v1.3 — wires the 16-tool surface onto the official
+// Default transport as of v1.3 — wires the 17-tool surface onto the official
 // `mcp-swift-sdk` (v0.12.1). The legacy in-tree `SimpleMCP` implementation
 // is still available via `--use-legacy` as a one-release safety valve;
 // SimpleMCP is removed in v1.4.

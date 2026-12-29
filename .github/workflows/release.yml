@@ -9,6 +9,14 @@ on:
         description: "Existing release tag to build and attach (e.g. v1.3.5)"
         required: true
         type: string
+      runner:
+        description: "macOS runner label"
+        required: false
+        default: macos-15-intel
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-15
 
 permissions:
   contents: write
@@ -20,7 +28,7 @@ concurrency:
 jobs:
   build-macos-universal:
     name: Build and attach macOS universal binary
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer

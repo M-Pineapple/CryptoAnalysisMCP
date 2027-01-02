@@ -57,7 +57,7 @@ Works with **Claude Desktop**, **Cursor**, **Claude Code**, and any stdio MCP ho
 
 **No API key is required for core analysis.** Price and DEX queries work without a key via CoinPaprika and DexPaprika, and full OHLCV technical analysis (`4h`, `daily`, `weekly`, `monthly`) falls back automatically to Kraken's zero-key public REST API whenever CoinPaprika returns HTTP 402 or 429 on Kraken-listed USD pairs. Set an optional paid `COINPAPRIKA_API_KEY` only if you want CoinPaprika OHLCV history for coins not listed on Kraken USD spot markets. Full setup is in [Installation](#installation).
 
-**New in v1.3.5.** `scan_watchlist` checks 1 to 20 symbols in one call and returns a compact table with price, 24h change, RSI(14), trend and the nearest support and resistance for each. Nano (`XNO`) is now recognised, and each release includes a prebuilt universal macOS binary.
+**New in v1.3.5.** `scan_watchlist` checks 1 to 20 symbols in one call and returns a compact table with price, 24h change, RSI(14), trend and the nearest support and resistance for each. Nano (`XNO`) is now recognised. Each release includes a prebuilt universal macOS binary.
 
 **Not financial advice.** Indicators, levels, and signals are computed from public market data. They are not a recommendation to buy, sell, or hold. See the [Disclaimer](#disclaimer) and [DISCLAIMER.md](DISCLAIMER.md).
 

@@ -10,7 +10,6 @@
 
 [![Release](https://img.shields.io/github/v/release/M-Pineapple/CryptoAnalysisMCP)](https://github.com/M-Pineapple/CryptoAnalysisMCP/releases/latest)
 [![M-Pineapple/CryptoAnalysisMCP MCP server](https://glama.ai/mcp/servers/M-Pineapple/CryptoAnalysisMCP/badges/score.svg)](https://glama.ai/mcp/servers/M-Pineapple/CryptoAnalysisMCP)
-[![CI](https://img.shields.io/github/actions/workflow/status/M-Pineapple/CryptoAnalysisMCP/ci.yml?label=CI)](https://github.com/M-Pineapple/CryptoAnalysisMCP/actions/workflows/ci.yml)
 [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white)](https://developer.apple.com/macos/)
 [![Swift](https://img.shields.io/badge/Swift-6.1-F05138?logo=swift&logoColor=white)](https://swift.org)
 [![Licence](https://img.shields.io/github/license/M-Pineapple/CryptoAnalysisMCP?label=Licence)](LICENSE)
@@ -35,7 +34,11 @@ Works with **Claude Desktop**, **Cursor**, **Claude Code**, and any stdio MCP ho
    # Option A: Homebrew (macOS universal binary)
    brew install m-pineapple/tap/crypto-analysis-mcp
 
-   # Option B: Clone and build from source (macOS 13+ or Linux, Swift 6.1+)
+   # Option B: Prebuilt universal macOS binary (Apple silicon and Intel) from the release
+   curl -LO https://github.com/M-Pineapple/CryptoAnalysisMCP/releases/download/v1.3.5/CryptoAnalysisMCP-v1.3.5-macos-universal.tar.gz
+   tar -xzf CryptoAnalysisMCP-v1.3.5-macos-universal.tar.gz   # unpacks ./CryptoAnalysisMCP
+
+   # Option C: Clone and build from source (macOS 13+ or Linux, Swift 6.1+)
    git clone https://github.com/M-Pineapple/CryptoAnalysisMCP.git
    cd CryptoAnalysisMCP
    ./build-release.sh
@@ -53,6 +56,8 @@ Works with **Claude Desktop**, **Cursor**, **Claude Code**, and any stdio MCP ho
 3. **Restart your MCP client** and ask: `Give me a full analysis of BTC`
 
 **No API key is required for core analysis.** Price and DEX queries work without a key via CoinPaprika and DexPaprika, and full OHLCV technical analysis (`4h`, `daily`, `weekly`, `monthly`) falls back automatically to Kraken's zero-key public REST API whenever CoinPaprika returns HTTP 402 or 429 on Kraken-listed USD pairs. Set an optional paid `COINPAPRIKA_API_KEY` only if you want CoinPaprika OHLCV history for coins not listed on Kraken USD spot markets. Full setup is in [Installation](#installation).
+
+**New in v1.3.5.** `scan_watchlist` checks 1 to 20 symbols in one call and returns a compact table with price, 24h change, RSI(14), trend and the nearest support and resistance for each. Nano (`XNO`) is now recognised, and each release includes a prebuilt universal macOS binary.
 
 **Not financial advice.** Indicators, levels, and signals are computed from public market data. They are not a recommendation to buy, sell, or hold. See the [Disclaimer](#disclaimer) and [DISCLAIMER.md](DISCLAIMER.md).
 
